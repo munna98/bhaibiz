@@ -1542,12 +1542,11 @@ function ReportContent() {
                     <CommandEmpty>{t("No worker found.")}</CommandEmpty>
                     <CommandGroup>
                       <CommandItem
-                        value="all"
+                        value="all workers"
                         keywords={["all", "workers", "all workers", t("All workers")]}
-                        onSelect={() => {
-                          update("worker", "");
-                          setWorkerOpen(false);
-                        }}
+                        onSelect={() => selectWorker("")}
+                        onClick={() => selectWorker("")}
+                        className="cursor-pointer"
                       >
                         <Check
                           className={cn(
@@ -1562,19 +1561,11 @@ function ReportContent() {
                         return (
                           <CommandItem
                             key={w.id}
-                            value={w.id}
+                            value={`${w.full_name} ${w.worker_code} ${w.id}`}
                             keywords={[w.worker_code, w.full_name, w.status]}
-                            onSelect={() => {
-                              void navigate({
-                                search: (prev) => ({
-                                  ...prev,
-                                  worker: w.id,
-                                  ...(prev.status && prev.status !== "all" && prev.status !== w.status ? { status: "all" } : {}),
-                                }),
-                                replace: true,
-                              });
-                              setWorkerOpen(false);
-                            }}
+                            onSelect={() => selectWorker(w.id)}
+                            onClick={() => selectWorker(w.id)}
+                            className="cursor-pointer"
                           >
                             <Check
                               className={cn(
