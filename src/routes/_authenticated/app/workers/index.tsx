@@ -81,17 +81,23 @@ function WorkersPage() {
 
   const shown = useMemo(() => {
     const s = q.trim().toLowerCase();
-    return accFilteredWorkers.filter((w) => {
-      if (filter !== "all" && w.status !== filter) return false;
-      if (!s) return true;
-      return (
-        w.full_name.toLowerCase().includes(s) ||
-        w.worker_code.toLowerCase().includes(s) ||
-        w.mobile.includes(s.replace(/\s/g, "")) ||
-        w.aadhaar_last4 === s ||
-        Boolean(w.accommodation_id && accMap.get(w.accommodation_id)?.toLowerCase().includes(s))
+    return accFilteredWorkers
+      .filter((w) => {
+        if (filter !== "all" && w.status !== filter) return false;
+        if (!s) return true;
+        return (
+          w.full_name.toLowerCase().includes(s) ||
+          w.worker_code.toLowerCase().includes(s) ||
+          w.mobile.includes(s.replace(/\s/g, "")) ||
+          w.aadhaar_last4 === s ||
+          Boolean(w.accommodation_id && accMap.get(w.accommodation_id)?.toLowerCase().includes(s))
+        );
+      })
+      .sort(
+        (a, b) =>
+          a.full_name.localeCompare(b.full_name, undefined, { sensitivity: "base" }) ||
+          a.worker_code.localeCompare(b.worker_code),
       );
-    });
   }, [accFilteredWorkers, q, filter, accMap]);
 
   const paths = useMemo(

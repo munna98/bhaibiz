@@ -75,6 +75,44 @@ export const REPORT_CONFIG_ITEMS: ReportConfigItem[] = [
     note: "Rent is tracked by billing month and kept separate from daily labor commission dues.",
   },
 ];
+export type PresetDates = {
+  thisMonth: { from: string; to: string; month: string };
+  lastMonth: { from: string; to: string; month: string };
+  last30Days: { from: string; to: string };
+  last7Days: { from: string; to: string };
+  today: { from: string; to: string };
+  endOfLastMonth: { from: string; to: string; month: string; toDate: string };
+};
+
+export function getPresetDates(today: string) {
+  const [yearStr, monthStr] = today.split("-");
+  const year = Number(yearStr);
+  const month = Number(monthStr); // 1-12
+
+  const prevYear = month === 1 ? year - 1 : year;
+  const prevMonth = month === 1 ? 12 : month - 1;
+  const prevMonthStr = String(prevMonth).padStart(2, "0");
+  const prevMonthISO = `${prevYear}-${prevMonthStr}`;
+
+  const firstOfThisMonth = `${today.slice(0, 7)}-01`;
+  const firstOfPrevMonth = `${prevMonthISO}-01`;
+  const lastDayOfPrevMonth = new Date(Date.UTC(prevYear, prevMonth, 0)).getUTCDate();
+  const lastOfPrevMonth = `${prevMonthISO}-${String(lastDayOfPrevMonth).padStart(2, "0")}`;
+
+  const d = new Date(`${today}T00:00:00Z`);
+  const d30 = new Date(d.getTime() - 29 * 86400000).toISOString().slice(0, 10);
+  const d7 = new Date(d.getTime() - 6 * 86400000).toISOString().slice(0, 10);
+
+  return {
+    thisMonth: { from: firstOfThisMonth, to: today, month: today.slice(0, 7) },
+    lastMonth: { from: firstOfPrevMonth, to: lastOfPrevMonth, month: prevMonthISO },
+    last30Days: { from: d30, to: today },
+    last7Days: { from: d7, to: today },
+    today: { from: today, to: today },
+    endOfLastMonth: { from: firstOfPrevMonth, to: lastOfPrevMonth, month: prevMonthISO, toDate: lastOfPrevMonth },
+  };
+}
+
 export type ReportWorker = { id: string; full_name: string; worker_code: string; status: string; joining_date: string; opening_balance_paise?: number; monthly_rent_paise?: number; accommodation_id?: string | null };
 export type ReportData = {
   workers: ReportWorker[];

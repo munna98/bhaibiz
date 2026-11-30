@@ -30,6 +30,7 @@ import {
   canViewReports,
   excelRows,
   excelRegisterRows,
+  getPresetDates,
   REPORT_CONFIG_ITEMS,
   type ReportKind,
 } from "@/lib/report-data";
@@ -89,27 +90,6 @@ export const REPORT_CONFIG = REPORT_CONFIG_ITEMS.map((item) => ({
   ...item,
   icon: REPORT_ICONS[item.value] || Coins,
 }));
-
-function getPresetDates(today: string) {
-  const d = new Date(`${today}T00:00:00Z`);
-  const firstOfThisMonth = `${today.slice(0, 7)}-01`;
-  const lastOfPrevMonthDate = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 0));
-  const lastOfPrevMonth = lastOfPrevMonthDate.toISOString().slice(0, 10);
-  const firstOfPrevMonth = new Date(Date.UTC(lastOfPrevMonthDate.getUTCFullYear(), lastOfPrevMonthDate.getUTCMonth() - 1, 1))
-    .toISOString()
-    .slice(0, 10);
-  const d30 = new Date(d.getTime() - 29 * 86400000).toISOString().slice(0, 10);
-  const d7 = new Date(d.getTime() - 6 * 86400000).toISOString().slice(0, 10);
-
-  return {
-    thisMonth: { from: firstOfThisMonth, to: today },
-    lastMonth: { from: firstOfPrevMonth, to: lastOfPrevMonth },
-    last30Days: { from: d30, to: today },
-    last7Days: { from: d7, to: today },
-    today: { from: today, to: today },
-    endOfLastMonth: { to: lastOfPrevMonth },
-  };
-}
 
 export const Route = createFileRoute("/_authenticated/app/reports")({
   validateSearch: zodValidator(schema),
@@ -176,9 +156,13 @@ function ReportContent() {
   const isRegisterKind = kind === "register";
   const activeConfig = REPORT_CONFIG.find((k) => k.value === kind) ?? REPORT_CONFIG[0]!;
   const status = ["active", "inactive", "all"].includes(search.status) ? search.status : "active";
-  const valid = isRegisterKind ? true : validMoneyDate(from, today) && validMoneyDate(to, today) && from <= to;
-  const rangeTooLong = kind === "attendance" && (new Date(to).getTime() - new Date(from).getTime()) / 86400000 > 365;
   const isRangeKind = kind === "attendance" || kind === "earned" || kind === "collections";
+  const valid = isRegisterKind
+    ? true
+    : isRangeKind
+    ? validMoneyDate(from, today) && validMoneyDate(to, today) && from <= to
+    : validMoneyDate(to, today);
+  const rangeTooLong = kind === "attendance" && (new Date(to).getTime() - new Date(from).getTime()) / 86400000 > 365;
   const isOnlyDue = search.only_due === "1";
 
   const activeViewMode: "cards" | "book" =
@@ -243,6 +227,22 @@ function ReportContent() {
     void navigate({ search: (prev) => ({ ...prev, [key]: value }), replace: true });
 
   const presets = getPresetDates(today);
+
+  const isThisMonthPreset = isRangeKind
+    ? from === presets.thisMonth.from && to === presets.thisMonth.to
+    : kind === "register"
+    ? selectedMonth === currentMonth
+    : to === presets.today.to;
+
+  const isLastMonthPreset = isRangeKind
+    ? from === presets.lastMonth.from && to === presets.lastMonth.to
+    : kind === "register"
+    ? selectedMonth === presets.lastMonth.month
+    : to === presets.endOfLastMonth.to;
+
+  const isLast30Preset = isRangeKind && from === presets.last30Days.from && to === presets.last30Days.to;
+  const isLast7Preset = isRangeKind && from === presets.last7Days.from && to === presets.last7Days.to;
+  const isTodayPreset = isRangeKind && from === presets.today.from && to === presets.today.to;
 
   // Filter for only with balance if requested
   const displayRows = useMemo(() => {
@@ -606,12 +606,17 @@ function ReportContent() {
             <>
               <Button
                 type="button"
-                variant="outline"
+                variant={isThisMonthPreset ? "default" : "outline"}
                 size="sm"
                 className="h-7 text-xs px-2.5"
                 onClick={() => {
                   void navigate({
-                    search: (prev) => ({ ...prev, from: presets.thisMonth.from, to: presets.thisMonth.to }),
+                    search: (prev) => ({
+                      ...prev,
+                      from: presets.thisMonth.from,
+                      to: presets.thisMonth.to,
+                      month: presets.thisMonth.month,
+                    }),
                     replace: true,
                   });
                 }}
@@ -620,12 +625,17 @@ function ReportContent() {
               </Button>
               <Button
                 type="button"
-                variant="outline"
+                variant={isLastMonthPreset ? "default" : "outline"}
                 size="sm"
                 className="h-7 text-xs px-2.5"
                 onClick={() => {
                   void navigate({
-                    search: (prev) => ({ ...prev, from: presets.lastMonth.from, to: presets.lastMonth.to }),
+                    search: (prev) => ({
+                      ...prev,
+                      from: presets.lastMonth.from,
+                      to: presets.lastMonth.to,
+                      month: presets.lastMonth.month,
+                    }),
                     replace: true,
                   });
                 }}
@@ -634,7 +644,7 @@ function ReportContent() {
               </Button>
               <Button
                 type="button"
-                variant="outline"
+                variant={isLast30Preset ? "default" : "outline"}
                 size="sm"
                 className="h-7 text-xs px-2.5"
                 onClick={() => {
@@ -648,7 +658,7 @@ function ReportContent() {
               </Button>
               <Button
                 type="button"
-                variant="outline"
+                variant={isLast7Preset ? "default" : "outline"}
                 size="sm"
                 className="h-7 text-xs px-2.5"
                 onClick={() => {
@@ -662,12 +672,17 @@ function ReportContent() {
               </Button>
               <Button
                 type="button"
-                variant="outline"
+                variant={isTodayPreset ? "default" : "outline"}
                 size="sm"
                 className="h-7 text-xs px-2.5"
                 onClick={() => {
                   void navigate({
-                    search: (prev) => ({ ...prev, from: presets.today.from, to: presets.today.to }),
+                    search: (prev) => ({
+                      ...prev,
+                      from: presets.today.from,
+                      to: presets.today.to,
+                      month: presets.thisMonth.month,
+                    }),
                     replace: true,
                   });
                 }}
@@ -679,12 +694,17 @@ function ReportContent() {
             <>
               <Button
                 type="button"
-                variant="outline"
+                variant={isThisMonthPreset ? "default" : "outline"}
                 size="sm"
                 className="h-7 text-xs px-2.5"
                 onClick={() => {
                   void navigate({
-                    search: (prev) => ({ ...prev, month: currentMonth }),
+                    search: (prev) => ({
+                      ...prev,
+                      month: presets.thisMonth.month,
+                      from: presets.thisMonth.from,
+                      to: presets.thisMonth.to,
+                    }),
                     replace: true,
                   });
                 }}
@@ -693,15 +713,17 @@ function ReportContent() {
               </Button>
               <Button
                 type="button"
-                variant="outline"
+                variant={isLastMonthPreset ? "default" : "outline"}
                 size="sm"
                 className="h-7 text-xs px-2.5"
                 onClick={() => {
-                  const d = new Date(`${currentMonth}-01T00:00:00Z`);
-                  d.setUTCMonth(d.getUTCMonth() - 1);
-                  const lastMonthStr = d.toISOString().slice(0, 7);
                   void navigate({
-                    search: (prev) => ({ ...prev, month: lastMonthStr }),
+                    search: (prev) => ({
+                      ...prev,
+                      month: presets.lastMonth.month,
+                      from: presets.lastMonth.from,
+                      to: presets.lastMonth.to,
+                    }),
                     replace: true,
                   });
                 }}
@@ -713,12 +735,17 @@ function ReportContent() {
             <>
               <Button
                 type="button"
-                variant="outline"
+                variant={isThisMonthPreset ? "default" : "outline"}
                 size="sm"
                 className="h-7 text-xs px-2.5"
                 onClick={() => {
                   void navigate({
-                    search: (prev) => ({ ...prev, to: presets.today.to }),
+                    search: (prev) => ({
+                      ...prev,
+                      to: presets.today.to,
+                      from: presets.thisMonth.from,
+                      month: presets.thisMonth.month,
+                    }),
                     replace: true,
                   });
                 }}
@@ -727,12 +754,17 @@ function ReportContent() {
               </Button>
               <Button
                 type="button"
-                variant="outline"
+                variant={isLastMonthPreset ? "default" : "outline"}
                 size="sm"
                 className="h-7 text-xs px-2.5"
                 onClick={() => {
                   void navigate({
-                    search: (prev) => ({ ...prev, to: presets.endOfLastMonth.to }),
+                    search: (prev) => ({
+                      ...prev,
+                      to: presets.endOfLastMonth.to,
+                      from: presets.endOfLastMonth.from,
+                      month: presets.endOfLastMonth.month,
+                    }),
                     replace: true,
                   });
                 }}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildReport, canViewAudit, canViewReports, excelRows, readAllPages, workerActiveOn, type ReportData } from "@/lib/report-data";
+import { buildReport, canViewAudit, canViewReports, excelRows, getPresetDates, readAllPages, workerActiveOn, type ReportData } from "@/lib/report-data";
 const data: ReportData = {
   workers: [{ id: "a", full_name: "Active Worker", worker_code: "BB-0001", status: "active", joining_date: "2026-11-09" }, { id: "i", full_name: "Inactive Worker", worker_code: "BB-0002", status: "inactive", joining_date: "2026-11-09" }],
   attendance: [{ id: "a1", worker_id: "a", work_date: "2026-11-09", status: "worked" }],
@@ -318,5 +318,36 @@ describe("reports configuration and navigation", () => {
     expect(workerFilter("all", "all", allKeywords)).toBe(1);
     expect(workerFilter("all", "worker", allKeywords)).toBe(1);
     expect(workerFilter("all", "xyz", allKeywords)).toBe(0);
+  });
+
+  it("calculates last month quick presets accurately across all months, year boundaries, and leap years", () => {
+    // 1. December to November: Exactly 30 days of November
+    const decPresets = getPresetDates("2026-12-01");
+    expect(decPresets.lastMonth.from).toBe("2026-11-01");
+    expect(decPresets.lastMonth.to).toBe("2026-11-30");
+    expect(decPresets.lastMonth.month).toBe("2026-11");
+    expect(decPresets.endOfLastMonth.to).toBe("2026-11-30");
+    expect(decPresets.endOfLastMonth.from).toBe("2026-11-01");
+
+    // 2. November to October: Exactly 31 days of October
+    const novPresets = getPresetDates("2026-11-30");
+    expect(novPresets.lastMonth.from).toBe("2026-10-01");
+    expect(novPresets.lastMonth.to).toBe("2026-10-31");
+    expect(novPresets.lastMonth.month).toBe("2026-10");
+    expect(novPresets.endOfLastMonth.to).toBe("2026-10-31");
+
+    // 3. January to December (year boundary): Exactly 31 days of December of previous year
+    const janPresets = getPresetDates("2026-01-15");
+    expect(janPresets.lastMonth.from).toBe("2025-12-01");
+    expect(janPresets.lastMonth.to).toBe("2025-12-31");
+    expect(janPresets.lastMonth.month).toBe("2025-12");
+    expect(janPresets.endOfLastMonth.to).toBe("2025-12-31");
+
+    // 4. March to February in leap year 2024: Exactly 29 days of February
+    const leapPresets = getPresetDates("2024-03-10");
+    expect(leapPresets.lastMonth.from).toBe("2024-02-01");
+    expect(leapPresets.lastMonth.to).toBe("2024-02-29");
+    expect(leapPresets.lastMonth.month).toBe("2024-02");
+    expect(leapPresets.endOfLastMonth.to).toBe("2024-02-29");
   });
 });

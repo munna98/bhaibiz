@@ -84,4 +84,23 @@ describe("Money and phone input", () => {
     expect(normalizeMobile("+91 98765 43210")).toBe("9876543210");
     expect(normalizeMobile("12345")).toBeNull();
   });
+  it("sorts workers alphabetically by full_name case-insensitively with worker_code tie-breaker", () => {
+    const list = [
+      { id: "3", full_name: "rahul sharma", worker_code: "BB-0003" },
+      { id: "1", full_name: "Amit Kumar", worker_code: "BB-0002" },
+      { id: "2", full_name: "Amit Kumar", worker_code: "BB-0001" },
+      { id: "4", full_name: "Bikash Das", worker_code: "BB-0004" },
+    ];
+    const sorted = [...list].sort(
+      (a, b) =>
+        a.full_name.localeCompare(b.full_name, undefined, { sensitivity: "base" }) ||
+        a.worker_code.localeCompare(b.worker_code),
+    );
+    expect(sorted.map((w) => `${w.full_name} (${w.worker_code})`)).toEqual([
+      "Amit Kumar (BB-0001)",
+      "Amit Kumar (BB-0002)",
+      "Bikash Das (BB-0004)",
+      "rahul sharma (BB-0003)",
+    ]);
+  });
 });
