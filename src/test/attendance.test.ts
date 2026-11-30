@@ -3,6 +3,7 @@ import {
   addDays,
   canEditDate,
   computeDayPaymentStatus,
+  computeTilePaymentChip,
   needsReason,
   nextTileStatus,
   summarize,
@@ -147,6 +148,98 @@ describe("computeDayPaymentStatus", () => {
         hasPaymentOnDate: false,
       }),
     ).toBe("no_dues");
+  });
+});
+
+describe("computeTilePaymentChip", () => {
+  it("shows paid label with payment amount when paid on date", () => {
+    expect(
+      computeTilePaymentChip({
+        paymentStatus: "paid",
+        workerDue: 0,
+        totalPaid: 50000,
+      }),
+    ).toEqual({
+      status: "paid",
+      labelType: "paid",
+      amount: 50000,
+    });
+  });
+
+  it("shows paid label with allocated commission amount when allocated from earlier payments", () => {
+    expect(
+      computeTilePaymentChip({
+        paymentStatus: "paid",
+        workerDue: 0,
+        totalPaid: 0,
+        entryAmount: 50000,
+        allocatedAmount: 50000,
+      }),
+    ).toEqual({
+      status: "paid",
+      labelType: "paid",
+      amount: 50000,
+    });
+  });
+
+  it("shows actionable due amount when partially paid", () => {
+    expect(
+      computeTilePaymentChip({
+        paymentStatus: "partial",
+        workerDue: 20000,
+        totalPaid: 30000,
+        entryAmount: 50000,
+        allocatedAmount: 30000,
+      }),
+    ).toEqual({
+      status: "partial",
+      labelType: "due",
+      amount: 20000,
+    });
+  });
+
+  it("shows actionable due amount when unpaid", () => {
+    expect(
+      computeTilePaymentChip({
+        paymentStatus: "unpaid",
+        workerDue: 50000,
+        totalPaid: 0,
+        entryAmount: 50000,
+        allocatedAmount: 0,
+      }),
+    ).toEqual({
+      status: "unpaid",
+      labelType: "due",
+      amount: 50000,
+    });
+  });
+
+  it("shows actionable due amount when not worked today but worker has past outstanding", () => {
+    expect(
+      computeTilePaymentChip({
+        paymentStatus: "no_dues",
+        workerDue: 75000,
+        totalPaid: 0,
+      }),
+    ).toEqual({
+      status: "unpaid",
+      labelType: "due",
+      amount: 75000,
+    });
+  });
+
+  it("shows no_dues when no shift was worked and worker has zero outstanding dues", () => {
+    expect(
+      computeTilePaymentChip({
+        paymentStatus: "no_dues",
+        workerDue: 0,
+        totalPaid: 0,
+      }),
+    ).toEqual({
+      status: "no_dues",
+      labelType: "no_dues",
+      amount: 0,
+    });
   });
 });
 

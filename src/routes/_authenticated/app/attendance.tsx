@@ -24,6 +24,7 @@ import {
   attendanceOnQuery,
   canEditDate,
   computeDayPaymentStatus,
+  computeTilePaymentChip,
   needsReason,
   nextTileStatus,
   summarize,
@@ -659,18 +660,35 @@ function AttendancePage() {
                   allocatedAmount: entry?.allocated,
                 });
 
-                const isPaid = paymentStatus === "paid";
-                const isPartial = paymentStatus === "partial";
-                const isNoDues = paymentStatus === "no_dues";
+                const chipInfo = computeTilePaymentChip({
+                  paymentStatus,
+                  workerDue,
+                  totalPaid: paymentInfo?.totalPaid ?? 0,
+                  entryAmount: entry?.amount,
+                  allocatedAmount: entry?.allocated,
+                });
+
+                const isPaid = chipInfo.status === "paid";
+                const isPartial = chipInfo.status === "partial";
+                const isNoDues = chipInfo.status === "no_dues";
+
+                const chipText =
+                  chipInfo.labelType === "paid"
+                    ? chipInfo.amount > 0
+                      ? `${t("Paid")} ${formatINR(chipInfo.amount)}`
+                      : t("Paid")
+                    : chipInfo.labelType === "due"
+                      ? `${t("Due")} ${formatINR(chipInfo.amount)}`
+                      : t("No dues");
 
                 const paymentTitle = isPaid
                   ? `${t("Paid")} · ${hasPaymentOnDate ? formatINR(paymentInfo?.totalPaid ?? 0) : t("No dues")}`
                   : isPartial
                     ? `${t("Partially paid")} · ${formatINR(workerDue)} ${t("due")}`
-                    : isNoDues
-                      ? t("No dues")
-                      : `${t("Not paid")} · ${formatINR(workerDue)} ${t("due")}`;
-                const paymentAriaLabel = `${w.full_name}: ${paymentTitle}`;
+                    : workerDue > 0
+                      ? `${t("Not paid")} · ${formatINR(workerDue)} ${t("due")}`
+                      : t("No dues");
+                const paymentAriaLabel = `${w.full_name}: ${chipText}`;
 
                 return (
                   <div
@@ -687,7 +705,7 @@ function AttendancePage() {
                     }}
                     aria-label={`${w.full_name}: ${t(LABEL[m])}`}
                     className={cn(
-                      "group relative isolate flex flex-col items-center justify-center rounded-xl border-2 p-2 sm:p-2.5 text-center transition-all select-none min-h-[86px]",
+                      "group relative isolate flex flex-col items-center justify-between rounded-xl border-2 p-2 sm:p-2.5 text-center transition-all select-none min-h-[104px] sm:min-h-[112px]",
                       "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
                       (!editable || isMutating) && "pointer-events-none opacity-60",
                       editable && !isMutating && "cursor-pointer active:scale-[0.97]",
@@ -698,43 +716,6 @@ function AttendancePage() {
                         "border-border/80 bg-card hover:border-muted-foreground/30 hover:bg-accent/30",
                     )}
                   >
-                    <button
-                      type="button"
-                      aria-label={paymentAriaLabel}
-                      title={paymentTitle}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        if (canRecordPayment(role) && workerDue > 0) {
-                          setCollectFor(w.id);
-                        } else if (paymentInfo?.latestPaymentId) {
-                          toast.info(`${w.full_name}: ${t("Paid on this date")}`, {
-                            action: {
-                              label: t("Receipt"),
-                              onClick: () =>
-                                navigate({
-                                  to: "/app/receipts/$paymentId",
-                                  params: { paymentId: paymentInfo.latestPaymentId! },
-                                }),
-                            },
-                          });
-                        } else {
-                          toast.info(`${w.full_name}: ${t("No dues")}`);
-                        }
-                      }}
-                      className={cn(
-                        "absolute left-1.5 top-1.5 z-10 flex h-6 w-6 sm:h-7 sm:w-7 items-center justify-center rounded-full shadow-sm transition-transform active:scale-90 touch-manipulation",
-                        isPaid
-                          ? "bg-primary text-primary-foreground hover:bg-primary/90"
-                          : isPartial
-                            ? "bg-amber-500 text-white hover:bg-amber-600"
-                            : isNoDues
-                              ? "bg-muted text-muted-foreground border border-border/80 hover:bg-muted/80"
-                              : "bg-destructive text-destructive-foreground hover:bg-destructive/90",
-                      )}
-                    >
-                      <IndianRupee className="h-3 w-3 sm:h-3.5 sm:w-3.5 stroke-[2.5]" />
-                    </button>
-
                     <div className="absolute right-1.5 top-1.5 pointer-events-none">
                       {m === "worked" && (
                         <span className="flex h-4 w-4 sm:h-5 sm:w-5 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm">
@@ -759,7 +740,7 @@ function AttendancePage() {
                       size="sm"
                     />
 
-                    <div className="mt-1.5 w-full min-w-0">
+                    <div className="mt-1 w-full min-w-0">
                       <div
                         className="truncate text-xs font-semibold text-foreground sm:text-sm capitalize"
                         title={w.full_name}
@@ -770,6 +751,47 @@ function AttendancePage() {
                         {w.worker_code}
                       </div>
                     </div>
+
+                    <button
+                      type="button"
+                      aria-label={paymentAriaLabel}
+                      title={paymentTitle}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (canRecordPayment(role) && workerDue > 0) {
+                          setCollectFor(w.id);
+                        } else if (paymentInfo?.latestPaymentId) {
+                          toast.info(`${w.full_name}: ${t("Paid on this date")}`, {
+                            action: {
+                              label: t("Receipt"),
+                              onClick: () =>
+                                navigate({
+                                  to: "/app/receipts/$paymentId",
+                                  params: { paymentId: paymentInfo.latestPaymentId! },
+                                }),
+                            },
+                          });
+                        } else if (workerDue > 0) {
+                          toast.info(`${w.full_name}: ${formatINR(workerDue)} ${t("due")}`);
+                        } else {
+                          toast.info(`${w.full_name}: ${t("No dues")}`);
+                        }
+                      }}
+                      className={cn(
+                        "mt-1.5 inline-flex max-w-full shrink-0 items-center justify-center rounded-full px-2 py-0.5 text-[10px] sm:text-xs font-semibold shadow-xs transition-transform active:scale-95 touch-manipulation truncate",
+                        isPaid && "bg-primary text-primary-foreground hover:bg-primary/90",
+                        isPartial && "bg-amber-500 text-white hover:bg-amber-600",
+                        !isPaid &&
+                          !isPartial &&
+                          workerDue > 0 &&
+                          "bg-destructive text-destructive-foreground hover:bg-destructive/90",
+                        isNoDues &&
+                          workerDue <= 0 &&
+                          "bg-muted text-muted-foreground border border-border/80 hover:bg-muted/80",
+                      )}
+                    >
+                      <span className="truncate">{chipText}</span>
+                    </button>
                   </div>
                 );
               })}

@@ -75,6 +75,56 @@ export function computeDayPaymentStatus({
   return "no_dues";
 }
 
+export function computeTilePaymentChip({
+  paymentStatus,
+  workerDue,
+  totalPaid = 0,
+  entryAmount = 0,
+  allocatedAmount = 0,
+}: {
+  paymentStatus: DayPaymentStatus;
+  workerDue: number;
+  totalPaid?: number | undefined;
+  entryAmount?: number | undefined;
+  allocatedAmount?: number | undefined;
+}): {
+  status: DayPaymentStatus;
+  labelType: "paid" | "due" | "no_dues";
+  amount: number;
+} {
+  if (paymentStatus === "paid") {
+    const amount = totalPaid > 0 ? totalPaid : (allocatedAmount || entryAmount);
+    return {
+      status: "paid",
+      labelType: "paid",
+      amount,
+    };
+  }
+
+  if (paymentStatus === "partial" || paymentStatus === "unpaid") {
+    return {
+      status: paymentStatus,
+      labelType: "due",
+      amount: workerDue,
+    };
+  }
+
+  // paymentStatus === "no_dues"
+  if (workerDue > 0) {
+    return {
+      status: "unpaid",
+      labelType: "due",
+      amount: workerDue,
+    };
+  }
+
+  return {
+    status: "no_dues",
+    labelType: "no_dues",
+    amount: 0,
+  };
+}
+
 export const attendanceOnQuery = (companyId: string, date: string) =>
   queryOptions({
     queryKey: ["attendance", companyId, date],
