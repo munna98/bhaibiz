@@ -1,0 +1,209 @@
+import { render, screen, fireEvent } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { AttendanceStreakView } from "@/components/reports/AttendanceStreakView";
+import { BalanceExposureView } from "@/components/reports/BalanceExposureView";
+import { CollectionsDigestView } from "@/components/reports/CollectionsDigestView";
+import { AccommodationRentView } from "@/components/reports/AccommodationRentView";
+import type { ReportData } from "@/lib/report-data";
+
+// Mock TanStack Router Link
+vi.mock("@tanstack/react-router", () => ({
+  Link: ({ children, to, params, className }: any) => (
+    <a href={to} data-params={JSON.stringify(params)} className={className}>
+      {children}
+    </a>
+  ),
+}));
+
+const mockReportData: ReportData = {
+  workers: [
+    {
+      id: "w1",
+      full_name: "Ramesh Kumar",
+      worker_code: "BB-0101",
+      status: "active",
+      joining_date: "2026-11-01",
+      accommodation_id: "acc1",
+      monthly_rent_paise: 200000,
+    },
+    {
+      id: "w2",
+      full_name: "Suresh Patel",
+      worker_code: "BB-0102",
+      status: "inactive",
+      joining_date: "2026-11-01",
+    },
+  ],
+  attendance: [
+    { id: "a1", worker_id: "w1", work_date: "2026-11-01", status: "worked" },
+    { id: "a2", worker_id: "w1", work_date: "2026-11-02", status: "worked" },
+    { id: "a3", worker_id: "w1", work_date: "2026-11-03", status: "not_worked" },
+  ],
+  commission: [
+    { id: "c1", worker_id: "w1", work_date: "2026-11-01", amount_paise: 25000 },
+    { id: "c2", worker_id: "w1", work_date: "2026-11-02", amount_paise: 25000 },
+    { id: "c3", worker_id: "w2", work_date: "2026-11-01", amount_paise: 50000 },
+  ],
+  payments: [
+    {
+      id: "p1",
+      worker_id: "w1",
+      paid_on: "2026-11-02",
+      amount_paise: 20000,
+      method: "cash",
+      receipt_no: "RCPT-2026-0001",
+      voided_at: null,
+    },
+    {
+      id: "p2",
+      worker_id: "w1",
+      paid_on: "2026-11-03",
+      amount_paise: 10000,
+      method: "upi",
+      receipt_no: "RCPT-2026-0002",
+      voided_at: null,
+    },
+  ],
+  adjustments: [],
+  advances: [
+    { id: "adv1", worker_id: "w1", given_on: "2026-11-01", amount_paise: 100000 },
+  ],
+  repayments: [
+    { id: "rep1", worker_id: "w1", paid_on: "2026-11-02", amount_paise: 40000 },
+  ],
+  history: [],
+  rentCharges: [
+    {
+      id: "rc1",
+      worker_id: "w1",
+      period: "2026-11",
+      amount_paise: 200000,
+      due_date: "2026-11-05",
+      notes: null,
+    },
+  ],
+  rentPayments: [
+    {
+      id: "rp1",
+      worker_id: "w1",
+      period: "2026-11",
+      paid_on: "2026-11-04",
+      amount_paise: 150000,
+      method: "cash",
+      receipt_no: "RENT-2026-0001",
+      voided_at: null,
+    },
+  ],
+};
+
+const accMap = new Map([["acc1", "Camp Alpha"]]);
+
+describe("Infographic Report Components", () => {
+  it("AttendanceStreakView renders worker heat strips, rate badges, and details drawer", () => {
+    render(
+      <AttendanceStreakView
+        data={mockReportData}
+        from="2026-11-01"
+        to="2026-11-04"
+        status="active"
+        accMap={accMap}
+      />,
+    );
+
+    expect(screen.getByText("Ramesh Kumar")).toBeInTheDocument();
+    expect(screen.getByText("BB-0101")).toBeInTheDocument();
+    expect(screen.getByText("Camp Alpha")).toBeInTheDocument();
+
+    // Check attendance rate badge (2 worked / 3 marked = 67%)
+    expect(screen.getByText(/2 \/ 3 \(67%\)/)).toBeInTheDocument();
+
+    // Check detail drawer opens
+    const detailsBtn = screen.getByText("Details");
+    fireEvent.click(detailsBtn);
+
+    expect(screen.getByText("Shift Log for this Period")).toBeInTheDocument();
+  });
+
+  it("BalanceExposureView renders outstanding risk cohorts and financial flow meters", () => {
+    render(
+      <BalanceExposureView
+        data={mockReportData}
+        kind="outstanding"
+        to="2026-11-04"
+        status="all"
+        accMap={accMap}
+      />,
+    );
+
+    expect(screen.getByText("Ramesh Kumar")).toBeInTheDocument();
+    expect(screen.getByText("Suresh Patel")).toBeInTheDocument();
+
+    // Inactive worker with due appears as flight risk
+    expect(screen.getAllByText(/Flight Risk/).length).toBeGreaterThan(0);
+
+    // Open ledger drawer
+    const viewLedgerBtns = screen.getAllByText("View Ledger");
+    fireEvent.click(viewLedgerBtns[0]!);
+
+    expect(screen.getByText(/Financial statement through/)).toBeInTheDocument();
+  });
+
+  it("BalanceExposureView renders advances with repayment progress", () => {
+    render(
+      <BalanceExposureView
+        data={mockReportData}
+        kind="advances"
+        to="2026-11-04"
+        status="active"
+        accMap={accMap}
+      />,
+    );
+
+    expect(screen.getByText("Ramesh Kumar")).toBeInTheDocument();
+    // 40,000 / 100,000 = 40%
+    expect(screen.getByText("40%")).toBeInTheDocument();
+  });
+
+  it("CollectionsDigestView renders hero mode split and receipt chips", () => {
+    render(
+      <CollectionsDigestView
+        data={mockReportData}
+        from="2026-11-01"
+        to="2026-11-04"
+        status="active"
+        accMap={accMap}
+      />,
+    );
+
+    // Mode distribution
+    expect(screen.getByText("Payment Mode Distribution")).toBeInTheDocument();
+    expect(screen.getByText(/Cash: ₹200 \(67%\)/)).toBeInTheDocument();
+    expect(screen.getByText(/UPI: ₹100 \(33%\)/)).toBeInTheDocument();
+
+    // Worker group
+    expect(screen.getByText("Ramesh Kumar")).toBeInTheDocument();
+    expect(screen.getAllByText("₹300").length).toBe(2);
+
+    // Open receipt inspection
+    const receiptChip = screen.getByText("₹200");
+    fireEvent.click(receiptChip);
+
+    expect(screen.getAllByText("RCPT-2026-0001").length).toBeGreaterThan(0);
+  });
+
+  it("AccommodationRentView renders facility cards with recovery progress and tenants", () => {
+    render(
+      <AccommodationRentView
+        data={mockReportData}
+        to="2026-11-04"
+        status="active"
+        accMap={accMap}
+      />,
+    );
+
+    expect(screen.getByText("Camp Alpha")).toBeInTheDocument();
+    expect(screen.getByText("1 tenants")).toBeInTheDocument();
+    expect(screen.getByText("75%")).toBeInTheDocument(); // ₹1,500 / ₹2,000 = 75%
+    expect(screen.getByText(/Due: ₹500/)).toBeInTheDocument();
+  });
+});

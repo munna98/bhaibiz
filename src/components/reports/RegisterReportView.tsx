@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef, useEffect } from "react";
 import { Link } from "@tanstack/react-router";
 import { formatINR } from "@/lib/workers";
 import { formatDate } from "@/lib/dates";
@@ -98,10 +98,56 @@ export function RegisterReportView({
     return chunks;
   }, [result.dates]);
 
+  const tableContainerRef = useRef<HTMLDivElement>(null);
+  const workerHeaderRef = useRef<HTMLTableCellElement>(null);
+
+  // Reset horizontal scroll when month or view mode changes
+  useEffect(() => {
+    if (tableContainerRef.current) {
+      tableContainerRef.current.scrollLeft = 0;
+    }
+  }, [selectedMonth, viewMode]);
+
   const scrollToDay = (dayNum: number) => {
-    const el = document.getElementById(`day-col-${dayNum}`);
-    if (el) {
-      el.scrollIntoView({ behavior: "smooth", inline: "start", block: "nearest" });
+    const container = tableContainerRef.current;
+    if (!container) {
+      const el = document.getElementById(`day-col-${dayNum}`);
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", inline: "start", block: "nearest" });
+      }
+      return;
+    }
+
+    // Week 1 (Day 1) should align all the way to the start so days 1..N aren't hidden behind sticky ID/Worker columns
+    if (dayNum <= 1) {
+      if (typeof container.scrollTo === "function") {
+        container.scrollTo({ left: 0, behavior: "smooth" });
+      } else {
+        container.scrollLeft = 0;
+      }
+      return;
+    }
+
+    const targetEl = document.getElementById(`day-col-${dayNum}`);
+    if (targetEl) {
+      const containerRect = container.getBoundingClientRect();
+      const targetRect = targetEl.getBoundingClientRect();
+
+      // Width of sticky columns (ID + Worker) so the target day appears right next to Worker column
+      let stickyWidth = 230;
+      if (workerHeaderRef.current) {
+        const workerRect = workerHeaderRef.current.getBoundingClientRect();
+        stickyWidth = Math.max(stickyWidth, workerRect.right - containerRect.left);
+      }
+
+      const targetContentLeft = targetRect.left - containerRect.left + container.scrollLeft;
+      const targetScrollLeft = Math.max(0, targetContentLeft - stickyWidth);
+
+      if (typeof container.scrollTo === "function") {
+        container.scrollTo({ left: targetScrollLeft, behavior: "smooth" });
+      } else {
+        container.scrollLeft = targetScrollLeft;
+      }
     }
   };
 
@@ -371,7 +417,10 @@ export function RegisterReportView({
             ))}
           </div>
 
-          <div className="overflow-x-auto rounded-lg border bg-card shadow-xs">
+          <div
+            ref={tableContainerRef}
+            className="overflow-x-auto rounded-lg border bg-card shadow-xs"
+          >
             <table className="w-full border-collapse text-left text-xs">
               <thead className="bg-muted/70 text-muted-foreground sticky top-0 z-10 border-b">
                 <tr>
@@ -379,7 +428,10 @@ export function RegisterReportView({
                   <th className="sticky left-0 z-20 bg-muted px-2.5 py-2 font-bold text-foreground border-r w-[80px] min-w-[80px]">
                     {t("ID")}
                   </th>
-                  <th className="sticky left-[80px] z-20 bg-muted px-3 py-2 font-bold text-foreground border-r w-[150px] min-w-[150px] shadow-xs">
+                  <th
+                    ref={workerHeaderRef}
+                    className="sticky left-[80px] z-20 bg-muted px-3 py-2 font-bold text-foreground border-r w-[150px] min-w-[150px] shadow-xs"
+                  >
                     {t("Worker")}
                   </th>
 
@@ -388,8 +440,9 @@ export function RegisterReportView({
                     <th
                       key={d.date}
                       id={`day-col-${d.dayNumber}`}
+                      style={{ scrollMarginLeft: "230px" }}
                       className={cn(
-                        "px-1.5 py-1.5 text-center font-medium border-r min-w-[48px] max-w-[56px]",
+                        "px-1.5 py-1.5 text-center font-medium border-r min-w-[48px] max-w-[56px] scroll-ml-[230px]",
                         d.isSunday && "bg-rose-500/10 text-rose-700 dark:text-rose-400 font-bold",
                       )}
                     >

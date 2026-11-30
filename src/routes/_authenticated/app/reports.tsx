@@ -16,6 +16,8 @@ import {
   Filter,
   Check,
   ChevronsUpDown,
+  LayoutGrid,
+  Table as TableIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useMemo, useState } from "react";
@@ -39,6 +41,10 @@ import { useActiveMembership } from "../app";
 import { useT } from "@/lib/i18n";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { RegisterReportView } from "@/components/reports/RegisterReportView";
+import { AttendanceStreakView } from "@/components/reports/AttendanceStreakView";
+import { BalanceExposureView } from "@/components/reports/BalanceExposureView";
+import { CollectionsDigestView } from "@/components/reports/CollectionsDigestView";
+import { AccommodationRentView } from "@/components/reports/AccommodationRentView";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -181,6 +187,8 @@ function ReportContent() {
       : isMobile
       ? "cards"
       : "book";
+
+  const isTableView = search.view === "table";
 
   const { data: accommodations = [] } = useQuery(accommodationsQuery(active.company_id));
   const accMap = useMemo(() => {
@@ -930,26 +938,53 @@ function ReportContent() {
                 )}
               </p>
             </div>
-            <div className="text-right">
-              <div className="text-xs text-muted-foreground">
-                {t(kind === "register" ? "Monthly Commission" : kind === "attendance" ? "Worked days" : "Total")}
-              </div>
-              <div className="text-2xl font-bold tracking-tight text-primary">
-                {kind === "register" && registerResult
-                  ? formatINR(registerResult.totalEarnedPaise)
-                  : kind === "attendance"
-                  ? columnSums.worked ?? 0
-                  : formatINR(
-                      kind === "outstanding"
-                        ? columnSums.due ?? 0
-                        : kind === "advances"
-                        ? columnSums.balance ?? 0
-                        : kind === "collections"
-                        ? columnSums.collected ?? 0
-                        : kind === "rent"
-                        ? columnSums.due ?? 0
-                        : columnSums.earned ?? 0,
-                    )}
+            <div className="flex flex-wrap items-center gap-3">
+              {kind !== "register" && (
+                <div className="flex items-center gap-1 rounded-lg border bg-muted/60 p-1">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={!isTableView ? "default" : "ghost"}
+                    className="h-7 px-2.5 text-xs font-medium gap-1.5"
+                    onClick={() => update("view", "cards")}
+                  >
+                    <LayoutGrid className="h-3.5 w-3.5" />
+                    <span>{t("Infographic view")}</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={isTableView ? "default" : "ghost"}
+                    className="h-7 px-2.5 text-xs font-medium gap-1.5"
+                    onClick={() => update("view", "table")}
+                  >
+                    <TableIcon className="h-3.5 w-3.5" />
+                    <span>{t("Table view")}</span>
+                  </Button>
+                </div>
+              )}
+
+              <div className="text-right">
+                <div className="text-xs text-muted-foreground">
+                  {t(kind === "register" ? "Monthly Commission" : kind === "attendance" ? "Worked days" : "Total")}
+                </div>
+                <div className="text-2xl font-bold tracking-tight text-primary">
+                  {kind === "register" && registerResult
+                    ? formatINR(registerResult.totalEarnedPaise)
+                    : kind === "attendance"
+                    ? columnSums.worked ?? 0
+                    : formatINR(
+                        kind === "outstanding"
+                          ? columnSums.due ?? 0
+                          : kind === "advances"
+                          ? columnSums.balance ?? 0
+                          : kind === "collections"
+                          ? columnSums.collected ?? 0
+                          : kind === "rent"
+                          ? columnSums.due ?? 0
+                          : columnSums.earned ?? 0,
+                      )}
+                </div>
               </div>
             </div>
           </div>
@@ -963,6 +998,59 @@ function ReportContent() {
               onMonthChange={(m) => update("month", m)}
               accMap={accMap}
             />
+          ) : !isTableView ? (
+            kind === "attendance" || kind === "earned" ? (
+              <AttendanceStreakView
+                data={data}
+                from={from}
+                to={to}
+                status={status}
+                workerId={search.worker}
+                accommodationId={search.accommodation}
+                accMap={accMap}
+              />
+            ) : kind === "outstanding" ? (
+              <BalanceExposureView
+                data={data}
+                kind="outstanding"
+                to={to}
+                status={status}
+                workerId={search.worker}
+                accommodationId={search.accommodation}
+                accMap={accMap}
+                onlyDue={isOnlyDue}
+              />
+            ) : kind === "advances" ? (
+              <BalanceExposureView
+                data={data}
+                kind="advances"
+                to={to}
+                status={status}
+                workerId={search.worker}
+                accommodationId={search.accommodation}
+                accMap={accMap}
+                onlyDue={isOnlyDue}
+              />
+            ) : kind === "collections" ? (
+              <CollectionsDigestView
+                data={data}
+                from={from}
+                to={to}
+                status={status}
+                workerId={search.worker}
+                accMap={accMap}
+              />
+            ) : kind === "rent" ? (
+              <AccommodationRentView
+                data={data}
+                to={to}
+                status={status}
+                workerId={search.worker}
+                accommodationId={search.accommodation}
+                accMap={accMap}
+                onlyDue={isOnlyDue}
+              />
+            ) : null
           ) : (
             <>
               <div className="overflow-x-auto rounded-lg border">

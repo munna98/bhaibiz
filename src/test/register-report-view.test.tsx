@@ -139,7 +139,13 @@ describe("RegisterReportView component", () => {
 
     // Jump to week shortcuts
     expect(screen.getByText("Jump to week:")).toBeInTheDocument();
-    expect(screen.getByText(/W1 \(1–7\)/)).toBeInTheDocument();
+    const w1Btn = screen.getByText(/W1 \(1–7\)/);
+    expect(w1Btn).toBeInTheDocument();
+
+    const scrollToSpy = vi.fn();
+    Element.prototype.scrollTo = scrollToSpy;
+    fireEvent.click(w1Btn);
+    expect(scrollToSpy).toHaveBeenCalledWith({ left: 0, behavior: "smooth" });
   });
 
   it("handles month and view mode navigation events", () => {
