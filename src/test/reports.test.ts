@@ -53,18 +53,73 @@ it("Excel export keeps a formula-like worker name as literal text", () => {
 });
 
 describe("reports configuration and navigation", () => {
-  it("report config items cover all 6 user-friendly report kinds", async () => {
+  it("report config items cover all 7 user-friendly report kinds including register book", async () => {
     const { REPORT_CONFIG_ITEMS } = await import("@/lib/report-data");
 
-    expect(REPORT_CONFIG_ITEMS).toHaveLength(6);
+    expect(REPORT_CONFIG_ITEMS).toHaveLength(7);
     const kinds = REPORT_CONFIG_ITEMS.map((item) => item.value);
-    expect(kinds).toEqual(["outstanding", "attendance", "earned", "collections", "advances", "rent"]);
+    expect(kinds).toEqual(["outstanding", "register", "attendance", "earned", "collections", "advances", "rent"]);
 
     REPORT_CONFIG_ITEMS.forEach((cfg) => {
       expect(cfg.label).toBeTruthy();
       expect(cfg.explanation).toBeTruthy();
       expect(cfg.badge).toBeTruthy();
     });
+  });
+
+  it("builds monthly attendance register book report with X for present, A for absent, daily commission, and cash collections", async () => {
+    const { buildRegisterReport, excelRegisterRows } = await import("@/lib/report-data");
+
+    // test data has:
+    // worker 'a' (Active Worker, joined 2026-11-09)
+    // attendance on 2026-11-09: worked
+    // commission on 2026-11-09: ₹150 (15000 paise)
+    // commission on 2026-11-10: ₹150 (15000 paise)
+    // payment on 2026-11-11: cash ₹100 (10000 paise)
+    // payment on 2026-11-10: cash ₹50 voided!
+    const register = buildRegisterReport(data, "2026-11", "all");
+
+    expect(register.daysInMonth).toBe(30); // November has 30 days
+    expect(register.dates).toHaveLength(30);
+
+    const workerA = register.workers.find((w) => w.worker.id === "a");
+    expect(workerA).toBeDefined();
+
+    // Nov 9: Worked (X), commission ₹150
+    const day9 = workerA?.days.find((d) => d.date === "2026-11-09");
+    expect(day9?.status).toBe("worked");
+    expect(day9?.symbol).toBe("X");
+    expect(day9?.earnedPaise).toBe(15000);
+
+    // Nov 11: Cash collection ₹100
+    const day11 = workerA?.days.find((d) => d.date === "2026-11-11");
+    expect(day11?.cashCollectedPaise).toBe(10000);
+    expect(day11?.receipts).toHaveLength(1);
+    expect(day11?.receipts[0]?.receiptNo).toBe("RCPT-2026-00001");
+
+    // Nov 10: The ₹50 cash payment was voided, so voided payment is NOT included in cash collected!
+    const day10 = workerA?.days.find((d) => d.date === "2026-11-10");
+    expect(day10?.cashCollectedPaise).toBe(0);
+
+    // Nov 1: Worker joined on Nov 9, so Nov 1 is not joined
+    const day1 = workerA?.days.find((d) => d.date === "2026-11-01");
+    expect(day1?.status).toBe("not_joined");
+    expect(day1?.symbol).toBe("—");
+
+    // Worker 'i' status history shows inactive on Nov 10
+    const workerI = register.workers.find((w) => w.worker.id === "i");
+    expect(workerI).toBeDefined();
+    const day10I = workerI?.days.find((d) => d.date === "2026-11-10");
+    expect(day10I?.status).toBe("inactive");
+    expect(day10I?.symbol).toBe("—");
+
+    // Excel export generation
+    const excel = excelRegisterRows(register);
+    expect(excel.length).toBeGreaterThan(2); // Header, workers, footer
+    // Headers include worker ID, Name, 30 days, Present, Absent, Earned, Cash, Net
+    expect(excel[0]?.[0]?.value).toBe("Worker ID");
+    expect(excel[0]?.[1]?.value).toBe("Worker Name");
+    expect(excel[0]?.[2]?.value).toBe("1 (Su)");
   });
 
   it("builds rent report accurately with charges and collections", () => {
