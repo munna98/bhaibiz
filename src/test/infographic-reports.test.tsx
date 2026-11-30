@@ -118,23 +118,25 @@ describe("Infographic Report Components", () => {
     // Check attendance rate badge (2 worked / 3 marked = 67%)
     expect(screen.getByText(/2 \/ 3 \(67%\)/)).toBeInTheDocument();
 
-    // Check unpaid commission filter replaces Active Streaks
-    expect(screen.getByText(/Unpaid Commission/)).toBeInTheDocument();
-    expect(screen.queryByText(/Active Streaks/)).not.toBeInTheDocument();
-
-    const thresholdInput = screen.getByLabelText("Unpaid days threshold");
-    expect(thresholdInput).toBeInTheDocument();
-    expect(thresholdInput).toHaveValue(3);
-
-    // Change threshold to 1 and verify filtering
-    fireEvent.change(thresholdInput, { target: { value: "1" } });
-    expect(thresholdInput).toHaveValue(1);
-
     // Check detail drawer opens
     const detailsBtn = screen.getByText("Details");
     fireEvent.click(detailsBtn);
 
     expect(screen.getByText("Shift Log for this Period")).toBeInTheDocument();
+
+    // Check unpaid commission filter replaces Active Streaks
+    expect(screen.getByText(/Unpaid Commission/)).toBeInTheDocument();
+    expect(screen.queryByText(/Active Streaks/)).not.toBeInTheDocument();
+
+    // Check day selection pills 4, 5, 6, 7
+    expect(screen.getByText("4d")).toBeInTheDocument();
+    expect(screen.getByText("5d")).toBeInTheDocument();
+    expect(screen.getByText("6d")).toBeInTheDocument();
+    expect(screen.getByText("7d")).toBeInTheDocument();
+
+    // Tap 5d to change selection
+    fireEvent.click(screen.getByText("5d"));
+    expect(screen.getByText("No worker records match this filter.")).toBeInTheDocument();
   });
 
   it("BalanceExposureView renders outstanding risk cohorts and financial flow meters", () => {

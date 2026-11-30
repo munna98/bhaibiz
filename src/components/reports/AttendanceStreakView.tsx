@@ -72,7 +72,7 @@ export function AttendanceStreakView({
 }: AttendanceStreakViewProps) {
   const t = useT();
   const [filterMode, setFilterMode] = useState<"all" | "unpaid" | "pending" | "low">("all");
-  const [unpaidDaysThreshold, setUnpaidDaysThreshold] = useState<number>(3);
+  const [unpaidDaysThreshold, setUnpaidDaysThreshold] = useState<number>(4);
   const [selectedWorker, setSelectedWorker] = useState<WorkerStreakRow | null>(null);
 
   // Generate date list between from and to
@@ -265,45 +265,52 @@ export function AttendanceStreakView({
             {t("All Workers")} ({rows.length})
           </Button>
 
-          {/* Unpaid Commission filter with adjustable days */}
+          {/* Unpaid Commission filter with Day Selection (4, 5, 6, 7) */}
           <div
             className={cn(
-              "flex items-center rounded-md border text-xs shadow-2xs transition-colors",
+              "flex items-center rounded-md border text-xs shadow-2xs transition-colors p-0.5 gap-1",
               filterMode === "unpaid"
-                ? "border-rose-300 bg-rose-50 text-rose-900 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-300 font-semibold"
-                : "border-input bg-card text-muted-foreground hover:bg-muted hover:text-foreground",
+                ? "border-rose-300 bg-rose-50 text-rose-900 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-300 font-medium"
+                : "border-input bg-card text-muted-foreground",
             )}
           >
             <button
               type="button"
-              className="flex h-7 items-center gap-1.5 pl-2.5 pr-1 font-medium focus-visible:outline-none cursor-pointer"
+              className="flex h-6 items-center gap-1.5 pl-2 pr-1 font-medium focus-visible:outline-none cursor-pointer"
               onClick={() => setFilterMode(filterMode === "unpaid" ? "all" : "unpaid")}
             >
               <Coins className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400" />
-              <span>{t("Unpaid Commission")} (≥</span>
+              <span>{t("Unpaid Commission")} ≥</span>
             </button>
-            <input
-              type="number"
-              min={1}
-              max={365}
-              value={unpaidDaysThreshold}
-              onChange={(e) => {
-                const val = Math.max(1, parseInt(e.target.value) || 1);
-                setUnpaidDaysThreshold(val);
-                setFilterMode("unpaid");
-              }}
-              onClick={(e) => e.stopPropagation()}
-              className="h-7 w-7 border-b border-border/70 bg-transparent px-0.5 text-center text-xs font-bold text-foreground focus-visible:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-              aria-label={t("Unpaid days threshold")}
-            />
-            <button
-              type="button"
-              className="flex h-7 items-center pl-1 pr-2.5 font-medium focus-visible:outline-none cursor-pointer"
-              onClick={() => setFilterMode(filterMode === "unpaid" ? "all" : "unpaid")}
-            >
-              <span>{t("days)")}</span>
-              <span className="ml-1 font-semibold">({unpaidCount})</span>
-            </button>
+
+            <div className="flex items-center gap-0.5 rounded bg-background/80 dark:bg-background/40 p-0.5 border border-border/60">
+              {[4, 5, 6, 7].map((days) => {
+                const isSelected = filterMode === "unpaid" && unpaidDaysThreshold === days;
+                return (
+                  <button
+                    key={days}
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setUnpaidDaysThreshold(days);
+                      setFilterMode("unpaid");
+                    }}
+                    className={cn(
+                      "h-5 min-w-[22px] px-1 text-[11px] font-bold rounded-xs transition-all cursor-pointer",
+                      isSelected
+                        ? "bg-rose-600 text-white shadow-2xs"
+                        : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                    )}
+                  >
+                    {days}d
+                  </button>
+                );
+              })}
+            </div>
+
+            <span className="pr-2 pl-0.5 text-[11px] font-semibold text-rose-700 dark:text-rose-300">
+              ({unpaidCount})
+            </span>
           </div>
 
           <Button
