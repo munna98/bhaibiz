@@ -12,6 +12,7 @@ import {
   ReceiptText,
   HandCoins,
   Home,
+  BookOpen,
   Filter,
   Check,
   ChevronsUpDown,
@@ -21,13 +22,23 @@ import { useMemo, useState } from "react";
 import { myMembershipsQuery, pickActive } from "@/lib/company";
 import { reportsQuery } from "@/lib/reports";
 import { accommodationsQuery } from "@/lib/accommodations";
-import { buildReport, canViewReports, excelRows, REPORT_CONFIG_ITEMS, type ReportKind } from "@/lib/report-data";
+import {
+  buildReport,
+  buildRegisterReport,
+  canViewReports,
+  excelRows,
+  excelRegisterRows,
+  REPORT_CONFIG_ITEMS,
+  type ReportKind,
+} from "@/lib/report-data";
 import { formatINR, todayISO } from "@/lib/workers";
 import { formatDate } from "@/lib/dates";
 import { validMoneyDate } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { useActiveMembership } from "../app";
 import { useT } from "@/lib/i18n";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { RegisterReportView } from "@/components/reports/RegisterReportView";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -54,10 +65,13 @@ const schema = z.object({
   worker: fallback(z.string(), "").default(""),
   only_due: fallback(z.string(), "").default(""),
   accommodation: fallback(z.string(), "").default(""),
+  month: fallback(z.string(), "").default(""),
+  view: fallback(z.string(), "").default(""),
 });
 
 const REPORT_ICONS: Record<ReportKind, typeof Coins> = {
   outstanding: Coins,
+  register: BookOpen,
   attendance: CalendarDays,
   earned: TrendingUp,
   collections: ReceiptText,
@@ -93,13 +107,25 @@ function getPresetDates(today: string) {
 
 export const Route = createFileRoute("/_authenticated/app/reports")({
   validateSearch: zodValidator(schema),
-  loaderDeps: ({ search }) => ({ to: search.to }),
+  loaderDeps: ({ search }) => ({ to: search.to, kind: search.kind, month: search.month }),
   loader: async ({ context, deps }) => {
     const active = pickActive(await context.queryClient.ensureQueryData(myMembershipsQuery()));
     if (active && canViewReports(active.role)) {
+      const today = todayISO();
+      let queryTo = today;
+      if (deps.kind === "register") {
+        const m = deps.month || today.slice(0, 7);
+        const parts = m.split("-").map(Number);
+        if (parts[0] && parts[1]) {
+          const lastDay = new Date(Date.UTC(parts[0], parts[1], 0)).getUTCDate();
+          queryTo = `${m}-${String(lastDay).padStart(2, "0")}`;
+        }
+      } else if (validMoneyDate(deps.to, today)) {
+        queryTo = deps.to;
+      }
       await Promise.all([
         context.queryClient.ensureQueryData(
-          reportsQuery(active.company_id, validMoneyDate(deps.to, todayISO()) ? deps.to : todayISO()),
+          reportsQuery(active.company_id, queryTo),
         ),
         context.queryClient.ensureQueryData(accommodationsQuery(active.company_id)),
       ]);
@@ -134,16 +160,27 @@ function ReportContent() {
   const navigate = useNavigate({ from: Route.fullPath });
   const qc = useQueryClient();
 
+  const isMobile = useIsMobile();
   const today = todayISO();
+  const currentMonth = today.slice(0, 7);
+  const selectedMonth = search.month || currentMonth;
   const to = search.to || today;
   const from = search.from || `${today.slice(0, 7)}-01`;
   const kind = REPORT_CONFIG.find((k) => k.value === search.kind)?.value ?? "outstanding";
+  const isRegisterKind = kind === "register";
   const activeConfig = REPORT_CONFIG.find((k) => k.value === kind) ?? REPORT_CONFIG[0]!;
   const status = ["active", "inactive", "all"].includes(search.status) ? search.status : "active";
-  const valid = validMoneyDate(from, today) && validMoneyDate(to, today) && from <= to;
+  const valid = isRegisterKind ? true : validMoneyDate(from, today) && validMoneyDate(to, today) && from <= to;
   const rangeTooLong = kind === "attendance" && (new Date(to).getTime() - new Date(from).getTime()) / 86400000 > 365;
   const isRangeKind = kind === "attendance" || kind === "earned" || kind === "collections";
   const isOnlyDue = search.only_due === "1";
+
+  const activeViewMode: "cards" | "book" =
+    search.view === "book" || search.view === "cards"
+      ? (search.view as "cards" | "book")
+      : isMobile
+      ? "cards"
+      : "book";
 
   const { data: accommodations = [] } = useQuery(accommodationsQuery(active.company_id));
   const accMap = useMemo(() => {
@@ -152,15 +189,26 @@ function ReportContent() {
     return m;
   }, [accommodations]);
 
-  const accommodationFilter = kind === "rent" ? search.accommodation : "";
+  const accommodationFilter = kind === "rent" || kind === "register" ? search.accommodation : "";
 
   const [workerOpen, setWorkerOpen] = useState(false);
 
-  const { data } = useSuspenseQuery(reportsQuery(active.company_id, validMoneyDate(to, today) ? to : today));
+  // Compute queryTo to include all data for selected month if register book
+  const parts = selectedMonth.split("-").map(Number);
+  const lastDayOfMonth = parts[0] && parts[1] ? new Date(Date.UTC(parts[0], parts[1], 0)).getUTCDate() : 30;
+  const monthEndISO = `${selectedMonth}-${String(lastDayOfMonth).padStart(2, "0")}`;
+  const queryTo = isRegisterKind ? monthEndISO : validMoneyDate(to, today) ? to : today;
+
+  const { data } = useSuspenseQuery(reportsQuery(active.company_id, queryTo));
   const result =
     valid && !rangeTooLong
       ? buildReport(data, kind, from, to, status, search.worker, accommodationFilter)
       : { headers: [], rows: [], total: 0, moneyColumns: [] };
+
+  const registerResult = useMemo(() => {
+    if (kind !== "register") return null;
+    return buildRegisterReport(data, selectedMonth, status, search.worker, accommodationFilter);
+  }, [data, kind, selectedMonth, status, search.worker, accommodationFilter]);
 
   const selectedWorker = useMemo(
     () => (search.worker ? data.workers.find((w) => w.id === search.worker) : null),
@@ -168,7 +216,7 @@ function ReportContent() {
   );
 
   const filteredWorkersForSelect = useMemo(() => {
-    if (kind !== "rent" || !search.accommodation || search.accommodation === "all") {
+    if ((kind !== "rent" && kind !== "register") || !search.accommodation || search.accommodation === "all") {
       return data.workers;
     }
     if (search.accommodation === "none") {
@@ -237,6 +285,34 @@ function ReportContent() {
 
   // Summary KPIs for active kind
   const metrics = useMemo(() => {
+    if (kind === "register" && registerResult) {
+      return [
+        {
+          label: "Present Shifts (X)",
+          value: `${registerResult.totalPresentShifts}`,
+          highlight: true,
+          sub: `${t("worked shifts in")} ${selectedMonth}`,
+        },
+        {
+          label: "Absent Shifts (A)",
+          value: `${registerResult.totalAbsentShifts}`,
+          highlight: false,
+          sub: `${t("absent / off shifts")}`,
+        },
+        {
+          label: "Monthly Commission",
+          value: formatINR(registerResult.totalEarnedPaise),
+          highlight: false,
+          sub: `${t("earned by workers")}`,
+        },
+        {
+          label: "Cash Collected",
+          value: formatINR(registerResult.totalCashCollectedPaise),
+          highlight: false,
+          sub: `${t("cash receipts")}`,
+        },
+      ];
+    }
     if (kind === "outstanding") {
       const totalDue = result.total;
       const totalEarned = result.rows.reduce((s, r) => s + Math.round(Number(r.cells[3]) * 100), 0);
@@ -315,6 +391,21 @@ function ReportContent() {
   async function download() {
     try {
       const { default: writeXlsxFile } = await import("write-excel-file/browser");
+      if (kind === "register" && registerResult) {
+        await writeXlsxFile(excelRegisterRows(registerResult), {
+          columns: [
+            { width: 14 },
+            { width: 26 },
+            ...registerResult.dates.map(() => ({ width: 14 })),
+            { width: 14 },
+            { width: 14 },
+            { width: 16 },
+            { width: 18 },
+            { width: 16 },
+          ],
+        }).toFile(`BhaiBiz-MusterRoll-${selectedMonth}.xlsx`);
+        return;
+      }
       const rows = displayRows.map((r) => ({
         ...r,
         cells: r.cells.map((c, i) => (typeof c === "string" && i > 1 ? t(c) : c)),
@@ -432,11 +523,19 @@ function ReportContent() {
           >
             <RefreshCw className="h-4 w-4" />
           </Button>
-          <Button variant="outline" disabled={!valid || rangeTooLong || !displayRows.length} onClick={download}>
+          <Button
+            variant="outline"
+            disabled={kind === "register" ? !registerResult?.workers.length : (!valid || rangeTooLong || !displayRows.length)}
+            onClick={download}
+          >
             <Download className="h-4 w-4 mr-1.5" />
             {t("Excel")}
           </Button>
-          <Button variant="outline" disabled={!valid || rangeTooLong} onClick={() => window.print()}>
+          <Button
+            variant="outline"
+            disabled={kind === "register" ? !registerResult?.workers.length : (!valid || rangeTooLong)}
+            onClick={() => window.print()}
+          >
             <Printer className="h-4 w-4 mr-1.5" />
             {t("Print / PDF")}
           </Button>
@@ -562,6 +661,40 @@ function ReportContent() {
                 {t("Today")}
               </Button>
             </>
+          ) : kind === "register" ? (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-7 text-xs px-2.5"
+                onClick={() => {
+                  void navigate({
+                    search: (prev) => ({ ...prev, month: currentMonth }),
+                    replace: true,
+                  });
+                }}
+              >
+                {t("This Month")}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-7 text-xs px-2.5"
+                onClick={() => {
+                  const d = new Date(`${currentMonth}-01T00:00:00Z`);
+                  d.setUTCMonth(d.getUTCMonth() - 1);
+                  const lastMonthStr = d.toISOString().slice(0, 7);
+                  void navigate({
+                    search: (prev) => ({ ...prev, month: lastMonthStr }),
+                    replace: true,
+                  });
+                }}
+              >
+                {t("Last Month")}
+              </Button>
+            </>
           ) : (
             <>
               <Button
@@ -597,22 +730,37 @@ function ReportContent() {
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {isRangeKind && (
+          {kind === "register" ? (
             <div>
-              <Label htmlFor="report-from" className="text-xs">{t("From")}</Label>
-              <DateInput
-                id="report-from"
-                value={from}
-                max={to}
-                onChange={(v) => update("from", v)}
+              <Label htmlFor="report-month" className="text-xs">{t("Month")}</Label>
+              <input
+                id="report-month"
+                type="month"
+                value={selectedMonth}
+                onChange={(e) => e.target.value && update("month", e.target.value)}
+                className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-2xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
               />
             </div>
+          ) : (
+            <>
+              {isRangeKind && (
+                <div>
+                  <Label htmlFor="report-from" className="text-xs">{t("From")}</Label>
+                  <DateInput
+                    id="report-from"
+                    value={from}
+                    max={to}
+                    onChange={(v) => update("from", v)}
+                  />
+                </div>
+              )}
+              <div>
+                <Label htmlFor="report-to" className="text-xs">{t(isRangeKind ? "To" : "As of")}</Label>
+                <DateInput id="report-to" value={to} max={today} onChange={(v) => update("to", v)} />
+              </div>
+            </>
           )}
-          <div>
-            <Label htmlFor="report-to" className="text-xs">{t(isRangeKind ? "To" : "As of")}</Label>
-            <DateInput id="report-to" value={to} max={today} onChange={(v) => update("to", v)} />
-          </div>
-          {kind === "rent" && accommodations.length > 0 && (
+          {(kind === "rent" || kind === "register") && accommodations.length > 0 && (
             <div>
               <Label className="text-xs">{t("Accommodation")}</Label>
               <Select
@@ -765,10 +913,11 @@ function ReportContent() {
                 <span className="text-lg font-semibold text-primary">{t(activeConfig.label)}</span>
               </div>
               <p className="mt-1 text-sm text-muted-foreground">
-                {kind === "outstanding" || kind === "advances" || kind === "rent"
-                  ? `${t("As of")} ${formatDate(to)}`
-                  : `${formatDate(from)} — ${formatDate(to)}`}
-                {" "}· {t(status)}
+                {kind === "register"
+                  ? `${selectedMonth} · ${t(status)}${search.accommodation ? ` · ${search.accommodation === "none" ? t("No accommodation") : (accMap.get(search.accommodation) ?? t("Accommodation"))}` : ""}`
+                  : kind === "outstanding" || kind === "advances" || kind === "rent"
+                  ? `${t("As of")} ${formatDate(to)} · ${t(status)}`
+                  : `${formatDate(from)} — ${formatDate(to)} · ${t(status)}`}
                 {isOnlyDue && ` · ${t("Only with balance (> ₹0)")}`}
                 {kind === "rent" && search.accommodation && (
                   ` · ${search.accommodation === "none" ? t("No accommodation") : (accMap.get(search.accommodation) ?? t("Accommodation"))}`
@@ -776,9 +925,13 @@ function ReportContent() {
               </p>
             </div>
             <div className="text-right">
-              <div className="text-xs text-muted-foreground">{t(kind === "attendance" ? "Worked days" : "Total")}</div>
+              <div className="text-xs text-muted-foreground">
+                {t(kind === "register" ? "Monthly Commission" : kind === "attendance" ? "Worked days" : "Total")}
+              </div>
               <div className="text-2xl font-bold tracking-tight text-primary">
-                {kind === "attendance"
+                {kind === "register" && registerResult
+                  ? formatINR(registerResult.totalEarnedPaise)
+                  : kind === "attendance"
                   ? columnSums.worked ?? 0
                   : formatINR(
                       kind === "outstanding"
@@ -795,8 +948,19 @@ function ReportContent() {
             </div>
           </div>
 
-          <div className="overflow-x-auto rounded-lg border">
-            <table className="w-full text-left text-sm">
+          {kind === "register" && registerResult ? (
+            <RegisterReportView
+              result={registerResult}
+              selectedMonth={selectedMonth}
+              viewMode={activeViewMode}
+              onViewModeChange={(m) => update("view", m)}
+              onMonthChange={(m) => update("month", m)}
+              accMap={accMap}
+            />
+          ) : (
+            <>
+              <div className="overflow-x-auto rounded-lg border">
+                <table className="w-full text-left text-sm">
               <thead className="border-b bg-muted/60 text-xs text-muted-foreground">
                 <tr>
                   {result.headers.map((h, i) => (
@@ -887,6 +1051,8 @@ function ReportContent() {
               {t("Rows")}: {displayRows.length} {result.rows.length !== displayRows.length && `(${t("of")} ${result.rows.length})`}
             </p>
           </div>
+            </>
+          )}
         </section>
       )}
     </div>
