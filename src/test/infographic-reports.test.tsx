@@ -118,6 +118,18 @@ describe("Infographic Report Components", () => {
     // Check attendance rate badge (2 worked / 3 marked = 67%)
     expect(screen.getByText(/2 \/ 3 \(67%\)/)).toBeInTheDocument();
 
+    // Check unpaid commission filter replaces Active Streaks
+    expect(screen.getByText(/Unpaid Commission/)).toBeInTheDocument();
+    expect(screen.queryByText(/Active Streaks/)).not.toBeInTheDocument();
+
+    const thresholdInput = screen.getByLabelText("Unpaid days threshold");
+    expect(thresholdInput).toBeInTheDocument();
+    expect(thresholdInput).toHaveValue(3);
+
+    // Change threshold to 1 and verify filtering
+    fireEvent.change(thresholdInput, { target: { value: "1" } });
+    expect(thresholdInput).toHaveValue(1);
+
     // Check detail drawer opens
     const detailsBtn = screen.getByText("Details");
     fireEvent.click(detailsBtn);

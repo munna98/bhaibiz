@@ -25,6 +25,7 @@ import {
   CheckCircle2,
   XCircle,
   HelpCircle,
+  Coins,
 } from "lucide-react";
 
 interface AttendanceStreakViewProps {
@@ -56,6 +57,8 @@ export type WorkerStreakRow = {
   currentStreak: number;
   longestStreak: number;
   totalEarnedPaise: number;
+  unpaidDaysCount: number;
+  netDuePaise: number;
 };
 
 export function AttendanceStreakView({
@@ -68,7 +71,8 @@ export function AttendanceStreakView({
   accMap,
 }: AttendanceStreakViewProps) {
   const t = useT();
-  const [filterMode, setFilterMode] = useState<"all" | "streaks" | "pending" | "low">("all");
+  const [filterMode, setFilterMode] = useState<"all" | "unpaid" | "pending" | "low">("all");
+  const [unpaidDaysThreshold, setUnpaidDaysThreshold] = useState<number>(3);
   const [selectedWorker, setSelectedWorker] = useState<WorkerStreakRow | null>(null);
 
   // Generate date list between from and to
@@ -169,6 +173,43 @@ export function AttendanceStreakView({
       const attendanceRate =
         scheduledTotal > 0 ? Math.round((totalWorked / scheduledTotal) * 100) : 0;
 
+      // Calculate unpaid commission days via FIFO allocation
+      const paidPaise = data.payments
+        .filter((p) => p.worker_id === w.id && p.paid_on <= to && !p.voided_at)
+        .reduce((s, p) => s + p.amount_paise, 0);
+      const adjustedPaise = data.adjustments
+        .filter((a) => a.worker_id === w.id && a.on_date <= to)
+        .reduce((s, a) => s + (a.kind === "debit" ? -a.amount_paise : a.amount_paise), 0);
+      const openingPaise = w.opening_balance_paise ?? 0;
+
+      const totalEarnedAll = data.commission
+        .filter((c) => c.worker_id === w.id && c.work_date <= to)
+        .reduce((s, c) => s + c.amount_paise, 0);
+
+      const netDuePaise = Math.max(0, openingPaise + totalEarnedAll - paidPaise - adjustedPaise);
+
+      // FIFO allocation across all worked shifts up to 'to'
+      const allWorkedDates = data.attendance
+        .filter((a) => a.worker_id === w.id && a.status === "worked" && a.work_date <= to)
+        .map((a) => a.work_date)
+        .sort();
+
+      let availableCredit = Math.max(0, paidPaise + adjustedPaise - openingPaise);
+      let unpaidDaysCount = 0;
+
+      for (const wDate of allWorkedDates) {
+        const comm = commissionMap.get(`${w.id}:${wDate}`) ?? 0;
+        if (comm <= 0) continue;
+        if (availableCredit >= comm) {
+          availableCredit -= comm;
+        } else {
+          if (wDate >= from && wDate <= to) {
+            unpaidDaysCount++;
+          }
+          availableCredit = 0;
+        }
+      }
+
       result.push({
         worker: w,
         days,
@@ -179,6 +220,8 @@ export function AttendanceStreakView({
         currentStreak,
         longestStreak,
         totalEarnedPaise,
+        unpaidDaysCount,
+        netDuePaise,
       });
     }
 
@@ -188,16 +231,24 @@ export function AttendanceStreakView({
         b.totalWorked - a.totalWorked ||
         a.worker.full_name.localeCompare(b.worker.full_name),
     );
-  }, [data, workerId, status, accommodationId, dateList]);
+  }, [data, workerId, status, accommodationId, dateList, from, to]);
+
+  const unpaidCount = useMemo(() => {
+    return rows.filter((r) => r.unpaidDaysCount >= unpaidDaysThreshold).length;
+  }, [rows, unpaidDaysThreshold]);
 
   // Filtered rows by tag
   const filteredRows = useMemo(() => {
-    if (filterMode === "streaks") return rows.filter((r) => r.currentStreak >= 3);
+    if (filterMode === "unpaid") {
+      return [...rows]
+        .filter((r) => r.unpaidDaysCount >= unpaidDaysThreshold)
+        .sort((a, b) => b.unpaidDaysCount - a.unpaidDaysCount || b.netDuePaise - a.netDuePaise);
+    }
     if (filterMode === "pending") return rows.filter((r) => r.totalPending > 0);
     if (filterMode === "low")
       return rows.filter((r) => r.attendanceRate < 60 && (r.totalWorked + r.totalAbsent > 0));
     return rows;
-  }, [rows, filterMode]);
+  }, [rows, filterMode, unpaidDaysThreshold]);
 
   return (
     <div className="space-y-4">
@@ -213,16 +264,48 @@ export function AttendanceStreakView({
           >
             {t("All Workers")} ({rows.length})
           </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant={filterMode === "streaks" ? "default" : "outline"}
-            className="h-7 text-xs px-2.5 font-medium gap-1 text-emerald-700 dark:text-emerald-300"
-            onClick={() => setFilterMode("streaks")}
+
+          {/* Unpaid Commission filter with adjustable days */}
+          <div
+            className={cn(
+              "flex items-center rounded-md border text-xs shadow-2xs transition-colors",
+              filterMode === "unpaid"
+                ? "border-rose-300 bg-rose-50 text-rose-900 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-300 font-semibold"
+                : "border-input bg-card text-muted-foreground hover:bg-muted hover:text-foreground",
+            )}
           >
-            <Flame className="h-3.5 w-3.5 text-amber-500 fill-amber-500" />
-            <span>{t("Active Streaks (≥3d)")}</span>
-          </Button>
+            <button
+              type="button"
+              className="flex h-7 items-center gap-1.5 pl-2.5 pr-1 font-medium focus-visible:outline-none cursor-pointer"
+              onClick={() => setFilterMode(filterMode === "unpaid" ? "all" : "unpaid")}
+            >
+              <Coins className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400" />
+              <span>{t("Unpaid Commission")} (≥</span>
+            </button>
+            <input
+              type="number"
+              min={1}
+              max={365}
+              value={unpaidDaysThreshold}
+              onChange={(e) => {
+                const val = Math.max(1, parseInt(e.target.value) || 1);
+                setUnpaidDaysThreshold(val);
+                setFilterMode("unpaid");
+              }}
+              onClick={(e) => e.stopPropagation()}
+              className="h-7 w-7 border-b border-border/70 bg-transparent px-0.5 text-center text-xs font-bold text-foreground focus-visible:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+              aria-label={t("Unpaid days threshold")}
+            />
+            <button
+              type="button"
+              className="flex h-7 items-center pl-1 pr-2.5 font-medium focus-visible:outline-none cursor-pointer"
+              onClick={() => setFilterMode(filterMode === "unpaid" ? "all" : "unpaid")}
+            >
+              <span>{t("days)")}</span>
+              <span className="ml-1 font-semibold">({unpaidCount})</span>
+            </button>
+          </div>
+
           <Button
             type="button"
             size="sm"
@@ -300,13 +383,14 @@ export function AttendanceStreakView({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                    {r.currentStreak >= 3 && (
+                    {r.unpaidDaysCount > 0 && (
                       <Badge
                         variant="outline"
-                        className="border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-300 font-semibold gap-1"
+                        className="border-rose-300 bg-rose-50 text-rose-800 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-300 font-semibold gap-1 text-[11px]"
                       >
-                        <Flame className="h-3 w-3 fill-amber-500 text-amber-500" />
-                        {r.currentStreak} {t("day streak")}
+                        <Coins className="h-3 w-3 text-rose-600 dark:text-rose-400" />
+                        <span>{r.unpaidDaysCount} {t("unpaid days")}</span>
+                        {r.netDuePaise > 0 && <span>({formatINR(r.netDuePaise)})</span>}
                       </Badge>
                     )}
 
