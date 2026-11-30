@@ -349,9 +349,9 @@ export function AttendanceStreakView({
                   </div>
                 </div>
 
-                {/* Horizontal Heatmap Strip */}
-                <div className="overflow-x-auto pt-1 pb-1">
-                  <div className="flex items-center gap-1 min-w-max">
+                {/* Heatmap Days Grid - Wraps to next row on mobile without horizontal scroll */}
+                <div className="pt-1.5 pb-0.5">
+                  <div className="flex flex-wrap items-center gap-1 sm:gap-1.5">
                     {r.days.map((day) => {
                       const isWorked = day.status === "worked";
                       const isNotWorked = day.status === "not_worked";
@@ -372,7 +372,7 @@ export function AttendanceStreakView({
                               : "Not Active"
                           }`}
                           className={cn(
-                            "flex h-8 w-7 flex-col items-center justify-between rounded-xs p-0.5 text-[9px] font-semibold transition-all hover:scale-110 hover:ring-1 hover:ring-primary focus-visible:outline-none",
+                            "flex h-8 w-7 sm:w-7.5 shrink-0 flex-col items-center justify-between rounded-xs p-0.5 text-[9px] font-semibold transition-all hover:scale-110 hover:ring-1 hover:ring-primary focus-visible:outline-none",
                             isWorked &&
                               "bg-emerald-500 text-white dark:bg-emerald-600 shadow-2xs",
                             isNotWorked &&
