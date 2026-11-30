@@ -1111,100 +1111,26 @@ function ReportContent() {
             </div>
           )}
 
-          {/* Worker Select */}
+          {/* Worker Select in Mobile Filter Sheet */}
           <div className="space-y-1.5">
             <Label className="text-xs font-semibold text-muted-foreground">{t("Worker")}</Label>
-            <Popover open={workerOpen} onOpenChange={setWorkerOpen}>
-              <PopoverTrigger asChild>
-                <Button
-                  variant="outline"
-                  role="combobox"
-                  aria-expanded={workerOpen}
-                  aria-label={t("Worker")}
-                  className="flex h-9 w-full items-center justify-between font-normal px-3 shadow-xs hover:bg-background"
-                >
-                  <span className="truncate">
-                    {selectedWorker ? (
-                      <>
-                        <span className="capitalize font-medium">{selectedWorker.full_name}</span>{" "}
-                        <span className="text-muted-foreground">· {selectedWorker.worker_code}</span>
-                      </>
-                    ) : (
-                      t("All workers")
-                    )}
-                  </span>
-                  <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-[var(--radix-popover-trigger-width)] min-w-[240px] p-0" align="start">
-                <Command
-                  filter={(val, s, kw) => {
-                    const q = s.trim().toLowerCase();
-                    if (!q) return 1;
-                    const text = (kw ? kw.join(" ") : val).toLowerCase();
-                    return text.includes(q) ? 1 : 0;
-                  }}
-                >
-                  <CommandInput placeholder={t("Search worker...")} />
-                  <CommandList>
-                    <CommandEmpty>{t("No worker found.")}</CommandEmpty>
-                    <CommandGroup>
-                      <CommandItem
-                        value="all"
-                        keywords={["all", "workers", "all workers", t("All workers")]}
-                        onSelect={() => {
-                          update("worker", "");
-                          setWorkerOpen(false);
-                        }}
-                      >
-                        <Check
-                          className={cn(
-                            "mr-2 h-4 w-4 shrink-0",
-                            !search.worker ? "opacity-100" : "opacity-0",
-                          )}
-                        />
-                        <span>{t("All workers")}</span>
-                      </CommandItem>
-                      {filteredWorkersForSelect.map((w) => {
-                        const isSelected = search.worker === w.id;
-                        return (
-                          <CommandItem
-                            key={w.id}
-                            value={w.id}
-                            keywords={[w.worker_code, w.full_name, w.status]}
-                            onSelect={() => {
-                              void navigate({
-                                search: (prev) => ({
-                                  ...prev,
-                                  worker: w.id,
-                                  ...(prev.status && prev.status !== "all" && prev.status !== w.status ? { status: "all" } : {}),
-                                }),
-                                replace: true,
-                              });
-                              setWorkerOpen(false);
-                            }}
-                          >
-                            <Check
-                              className={cn(
-                                "mr-2 h-4 w-4 shrink-0",
-                                isSelected ? "opacity-100" : "opacity-0",
-                              )}
-                            />
-                            <span className="capitalize font-medium">{w.full_name}</span>
-                            <span className="text-muted-foreground ml-1">· {w.worker_code}</span>
-                            {w.status === "inactive" && (
-                              <span className="ml-auto text-[10px] uppercase tracking-wide text-muted-foreground">
-                                {t("inactive")}
-                              </span>
-                            )}
-                          </CommandItem>
-                        );
-                      })}
-                    </CommandGroup>
-                  </CommandList>
-                </Command>
-              </PopoverContent>
-            </Popover>
+            <button
+              type="button"
+              onClick={() => setWorkerSheetOpen(true)}
+              className="flex h-10 w-full items-center justify-between rounded-lg border border-input bg-background px-3 py-2 text-sm shadow-xs hover:bg-muted/40 cursor-pointer text-left"
+            >
+              <span className="truncate">
+                {selectedWorker ? (
+                  <>
+                    <span className="capitalize font-semibold text-foreground">{selectedWorker.full_name}</span>{" "}
+                    <span className="text-muted-foreground text-xs">· {selectedWorker.worker_code}</span>
+                  </>
+                ) : (
+                  <span className="text-muted-foreground">{t("All workers")}</span>
+                )}
+              </span>
+              <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+            </button>
           </div>
 
           {/* Due Only Checkbox */}
@@ -1228,6 +1154,115 @@ function ReportContent() {
           >
             {t("Apply & Close")}
           </Button>
+        </SheetContent>
+      </Sheet>
+
+      {/* Mobile-Native Dedicated Worker Selector Sheet */}
+      <Sheet open={workerSheetOpen} onOpenChange={setWorkerSheetOpen}>
+        <SheetContent side="bottom" className="max-h-[85vh] rounded-t-2xl px-4 py-5 flex flex-col">
+          <SheetHeader className="text-left pb-2 shrink-0">
+            <div className="flex items-center justify-between">
+              <SheetTitle className="text-lg font-bold">{t("Select Worker")}</SheetTitle>
+              <span className="text-xs text-muted-foreground">
+                {searchedWorkers.length} {t("workers")}
+              </span>
+            </div>
+          </SheetHeader>
+
+          {/* Search Box */}
+          <div className="relative shrink-0 my-2">
+            <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+            <input
+              type="text"
+              value={workerSearchQuery}
+              onChange={(e) => setWorkerSearchQuery(e.target.value)}
+              placeholder={t("Search worker by name or code...")}
+              className="w-full rounded-xl border border-input bg-muted/40 pl-9 pr-9 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 focus:bg-background"
+            />
+            {workerSearchQuery && (
+              <button
+                type="button"
+                onClick={() => setWorkerSearchQuery("")}
+                className="absolute right-3 top-2.5 text-muted-foreground hover:text-foreground cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+
+          {/* Worker Items List */}
+          <div className="overflow-y-auto space-y-1.5 flex-1 pr-0.5 mt-1 -mr-1">
+            {/* All Workers Option */}
+            <button
+              type="button"
+              onClick={() => selectWorker("")}
+              className={cn(
+                "w-full flex items-center justify-between p-3 rounded-xl border text-left transition-all cursor-pointer",
+                !search.worker
+                  ? "border-primary bg-primary/5 text-primary font-bold shadow-2xs ring-1 ring-primary/30"
+                  : "border-border/60 bg-card hover:bg-muted/50 text-foreground",
+              )}
+            >
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-muted text-muted-foreground font-semibold text-xs">
+                  *
+                </div>
+                <div>
+                  <div className="font-semibold text-sm">{t("All workers")}</div>
+                  <div className="text-[11px] text-muted-foreground">{t("Show combined company data")}</div>
+                </div>
+              </div>
+              {!search.worker && <Check className="h-4 w-4 text-primary shrink-0" />}
+            </button>
+
+            {searchedWorkers.map((w) => {
+              const isSelected = search.worker === w.id;
+              const accName = w.accommodation_id ? accMap.get(w.accommodation_id) : null;
+
+              return (
+                <button
+                  key={w.id}
+                  type="button"
+                  onClick={() => selectWorker(w.id)}
+                  className={cn(
+                    "w-full flex items-center justify-between p-2.5 rounded-xl border text-left transition-all cursor-pointer",
+                    isSelected
+                      ? "border-primary bg-primary/5 text-primary font-bold shadow-2xs ring-1 ring-primary/30"
+                      : "border-border/60 bg-card hover:bg-muted/50 text-foreground",
+                  )}
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <WorkerAvatar name={w.full_name} size="sm" className="h-8 w-8 text-xs shrink-0" />
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="font-semibold text-sm capitalize truncate">{w.full_name}</span>
+                        <Badge variant="outline" className="font-mono text-[10px] shrink-0">
+                          {w.worker_code}
+                        </Badge>
+                        {accName && (
+                          <Badge variant="secondary" className="text-[9px] shrink-0">
+                            {accName}
+                          </Badge>
+                        )}
+                        {w.status === "inactive" && (
+                          <Badge variant="destructive" className="text-[9px] uppercase shrink-0">
+                            {t("inactive")}
+                          </Badge>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                  {isSelected && <Check className="h-4 w-4 text-primary shrink-0 ml-2" />}
+                </button>
+              );
+            })}
+
+            {searchedWorkers.length === 0 && (
+              <div className="py-8 text-center text-sm text-muted-foreground">
+                {t("No workers found matching")} "{workerSearchQuery}"
+              </div>
+            )}
+          </div>
         </SheetContent>
       </Sheet>
 
