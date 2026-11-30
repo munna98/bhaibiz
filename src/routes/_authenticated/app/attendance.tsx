@@ -255,12 +255,18 @@ function AttendancePage() {
 
   const list = useMemo(
     () =>
-      workers.filter(
-        (w) =>
-          w.joining_date <= date &&
-          (workerActiveOn(w, date, history.data?.history ?? []) || marks[w.id]) &&
-          (accFilter === "all" || w.accommodation_id === accFilter),
-      ),
+      workers
+        .filter(
+          (w) =>
+            w.joining_date <= date &&
+            (workerActiveOn(w, date, history.data?.history ?? []) || marks[w.id]) &&
+            (accFilter === "all" || w.accommodation_id === accFilter),
+        )
+        .sort(
+          (a, b) =>
+            a.full_name.localeCompare(b.full_name, undefined, { sensitivity: "base" }) ||
+            a.worker_code.localeCompare(b.worker_code),
+        ),
     [workers, date, marks, history.data, accFilter],
   );
   const markOf = (id: string): Mark => marks[id] ?? "pending";

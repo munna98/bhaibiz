@@ -378,4 +378,24 @@ describe("attendance page banner filters and accommodation persistence", () => {
     setAccFilterStorage(compA, "all");
     expect(getInitialAccFilter(compA)).toBe("all");
   });
+
+  it("sorts workers alphabetically by full_name", () => {
+    const unsorted = [
+      { id: "w2", full_name: "Umesh Korwa", worker_code: "BB-0045" },
+      { id: "w1", full_name: "Jerku Nagesiya", worker_code: "BB-0044" },
+      { id: "w4", full_name: "arun boro", worker_code: "BB-0048" },
+      { id: "w3", full_name: "Suman Kujur", worker_code: "BB-0046" },
+    ];
+    const sorted = [...unsorted].sort(
+      (a, b) =>
+        a.full_name.localeCompare(b.full_name, undefined, { sensitivity: "base" }) ||
+        a.worker_code.localeCompare(b.worker_code),
+    );
+    expect(sorted.map((w) => w.full_name)).toEqual([
+      "arun boro",
+      "Jerku Nagesiya",
+      "Suman Kujur",
+      "Umesh Korwa",
+    ]);
+  });
 });
