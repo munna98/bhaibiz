@@ -780,7 +780,7 @@ function ReportContent() {
         {/* Worker Chip */}
         <button
           type="button"
-          onClick={() => setMobileFilterOpen(true)}
+          onClick={() => setWorkerSheetOpen(true)}
           className="flex shrink-0 items-center gap-1.5 rounded-full border bg-card px-2.5 py-1 text-xs font-medium text-foreground shadow-2xs hover:bg-muted/50 cursor-pointer"
         >
           <span className="max-w-[110px] truncate">
