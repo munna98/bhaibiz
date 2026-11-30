@@ -141,7 +141,7 @@ function NewWorkerPage() {
   }
 
   return (
-    <div className="mx-auto max-w-2xl">
+    <div className="mx-auto max-w-2xl pb-24 sm:pb-8">
       <Link to="/app/workers" className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground">
         <ArrowLeft className="mr-1 h-4 w-4" /> {t("Workers")}</Link>
       <h1 className="mt-2 text-2xl font-bold">{t("Add worker")}</h1>

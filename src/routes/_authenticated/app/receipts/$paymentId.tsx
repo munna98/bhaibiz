@@ -50,8 +50,8 @@ function ReceiptPage() {
   }
 
   return (
-    <div className="mx-auto max-w-md">
-      <div className="receipt-document rounded-lg border bg-card p-6 print:border-0">
+    <div className="mx-auto max-w-md pb-24 sm:pb-8">
+      <div className="receipt-document rounded-2xl border bg-card p-5 sm:p-6 shadow-[var(--shadow-soft)] print:border-0">
         <div className="text-center">
           <div className="text-lg font-bold">{p.company?.name}</div>
           {p.company?.address && <div className="text-xs text-muted-foreground">{p.company.address}</div>}

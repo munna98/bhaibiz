@@ -34,6 +34,7 @@ import {
 import { useActiveMembership } from "../app";
 import { WorkerAvatar } from "@/components/workers/WorkerFields";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -406,39 +407,54 @@ function AttendancePage() {
   }
 
   return (
-    <div className="mx-auto max-w-4xl">
-      <h1 className="text-2xl font-bold">{t("Attendance")}</h1>
+    <div className="mx-auto max-w-4xl pb-24 sm:pb-8">
+      {/* Top Header & Date Navigation */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <h1 className="text-2xl font-bold">{t("Attendance")}</h1>
 
-      <div className="mt-4 flex items-center gap-2">
-        <Button
-          variant="outline"
-          size="icon"
-          aria-label={t("Previous day")}
-          onClick={() => handleDateChange(addDays(date, -1))}
-        >
-          <ChevronLeft className="h-4 w-4" />
-        </Button>
-        <DateInput
-          value={date}
-          max={today}
-          onChange={(v) => v && handleDateChange(v)}
-          className="w-52"
-        />
-        <Button
-          variant="outline"
-          size="icon"
-          aria-label={t("Next day")}
-          disabled={date >= today}
-          onClick={() => handleDateChange(addDays(date, 1))}
-        >
-          <ChevronRight className="h-4 w-4" />
-        </Button>
-        {date !== today && (
-          <Button variant="ghost" size="sm" onClick={() => handleDateChange(today)}>
-            {t("Today")}
+        {/* Date Navigator */}
+        <div className="flex items-center gap-1.5">
+          <Button
+            variant="outline"
+            size="icon"
+            className="h-9 w-9 shrink-0 cursor-pointer"
+            aria-label={t("Previous day")}
+            onClick={() => handleDateChange(addDays(date, -1))}
+          >
+            <ChevronLeft className="h-4 w-4" />
           </Button>
-        )}
+
+          <DateInput
+            value={date}
+            max={today}
+            onChange={(v) => v && handleDateChange(v)}
+            className="w-40 sm:w-52 text-center font-medium"
+          />
+
+          <Button
+            variant="outline"
+            size="icon"
+            className="h-9 w-9 shrink-0 cursor-pointer"
+            aria-label={t("Next day")}
+            disabled={date >= today}
+            onClick={() => handleDateChange(addDays(date, 1))}
+          >
+            <ChevronRight className="h-4 w-4" />
+          </Button>
+
+          {date !== today && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-9 px-2.5 text-xs font-semibold shrink-0 cursor-pointer"
+              onClick={() => handleDateChange(today)}
+            >
+              {t("Today")}
+            </Button>
+          )}
+        </div>
       </div>
+
       {!editable && (
         <p className="mt-2 text-sm text-muted-foreground">
           {role === "accountant"
@@ -447,7 +463,84 @@ function AttendancePage() {
         </p>
       )}
 
-      <div className="sticky top-0 z-10 -mx-4 mt-4 grid grid-cols-5 gap-1 border-y bg-background/95 px-4 py-3 text-center backdrop-blur md:mx-0 md:rounded-xl md:border">
+      {/* Mobile Muster Stats Ribbon (Swipeable Pills) */}
+      <div className="sticky top-0 z-20 -mx-4 mt-3 flex sm:hidden items-center gap-1.5 overflow-x-auto no-scrollbar scroll-smooth border-y bg-background/95 px-4 py-2.5 backdrop-blur-md">
+        <button
+          type="button"
+          onClick={() => toggleStatusFilter("worked")}
+          className={cn(
+            "flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer shadow-2xs",
+            statusFilter === "worked"
+              ? "bg-primary text-primary-foreground shadow-xs ring-1 ring-primary/40"
+              : "border bg-card text-foreground hover:bg-muted/60",
+          )}
+        >
+          <span className="h-2 w-2 rounded-full bg-emerald-500 inline-block" />
+          <span>{t("Worked")}</span>
+          <span className="font-bold ml-0.5">{sum.worked}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => toggleStatusFilter("not_worked")}
+          className={cn(
+            "flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer shadow-2xs",
+            statusFilter === "not_worked"
+              ? "bg-destructive text-destructive-foreground shadow-xs ring-1 ring-destructive/40"
+              : "border bg-card text-foreground hover:bg-muted/60",
+          )}
+        >
+          <span className="h-2 w-2 rounded-full bg-rose-500 inline-block" />
+          <span>{t("Not worked")}</span>
+          <span className="font-bold ml-0.5">{sum.not_worked}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => toggleStatusFilter("pending")}
+          className={cn(
+            "flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer shadow-2xs",
+            statusFilter === "pending"
+              ? "bg-amber-600 text-white shadow-xs ring-1 ring-amber-500/40"
+              : "border bg-card text-foreground hover:bg-muted/60",
+          )}
+        >
+          <span className="h-2 w-2 rounded-full bg-amber-500 inline-block" />
+          <span>{t("Pending")}</span>
+          <span className="font-bold ml-0.5">{sum.pending}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => toggleStatusFilter("earned")}
+          className={cn(
+            "flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer shadow-2xs",
+            statusFilter === "earned"
+              ? "bg-primary text-primary-foreground shadow-xs ring-1 ring-primary/40"
+              : "border bg-card text-foreground hover:bg-muted/60",
+          )}
+        >
+          <span>{t("Earned")}</span>
+          <span className="font-bold ml-0.5">{att.data ? formatINR(att.data.earned) : "—"}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => toggleStatusFilter("collected")}
+          className={cn(
+            "flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer shadow-2xs",
+            statusFilter === "collected"
+              ? "bg-primary text-primary-foreground shadow-xs ring-1 ring-primary/40"
+              : "border bg-card text-foreground hover:bg-muted/60",
+          )}
+        >
+          <span>{t("Collected")}</span>
+          <span className="font-bold ml-0.5">{coll.data !== undefined ? formatINR(coll.data) : "—"}</span>
+        </button>
+      </div>
+
+      {/* Desktop Muster Stats Grid */}
+      <div className="sticky top-0 z-10 -mx-4 mt-4 hidden sm:grid grid-cols-5 gap-1 border-y bg-background/95 px-4 py-3 text-center backdrop-blur md:mx-0 md:rounded-xl md:border">
         <Stat
           label="Worked"
           value={sum.worked}
@@ -488,6 +581,39 @@ function AttendancePage() {
         />
       </div>
 
+      {/* Mobile Accommodation Filter Chips */}
+      {availableAccommodations && availableAccommodations.length > 0 && (
+        <div className="mt-3 flex sm:hidden items-center gap-1.5 overflow-x-auto no-scrollbar scroll-smooth py-1 px-0.5 -mx-1">
+          <button
+            type="button"
+            onClick={() => handleAccFilterChange("all")}
+            className={cn(
+              "flex shrink-0 items-center gap-1 rounded-full px-3 py-1 text-xs font-medium shadow-2xs transition-all cursor-pointer",
+              accFilter === "all"
+                ? "bg-primary text-primary-foreground font-semibold shadow-xs"
+                : "border bg-card text-muted-foreground hover:bg-muted/50",
+            )}
+          >
+            <span>{t("All accommodations")}</span>
+          </button>
+          {availableAccommodations.map((a) => (
+            <button
+              key={a.id}
+              type="button"
+              onClick={() => handleAccFilterChange(a.id)}
+              className={cn(
+                "flex shrink-0 items-center gap-1 rounded-full px-3 py-1 text-xs font-medium shadow-2xs transition-all cursor-pointer capitalize",
+                accFilter === a.id
+                  ? "bg-primary text-primary-foreground font-semibold shadow-xs"
+                  : "border bg-card text-muted-foreground hover:bg-muted/50",
+              )}
+            >
+              <span>{a.name}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
       <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -499,7 +625,7 @@ function AttendancePage() {
           />
         </div>
         {availableAccommodations && availableAccommodations.length > 0 && (
-          <div className="w-full sm:w-52">
+          <div className="hidden sm:block w-52">
             <Select value={accFilter} onValueChange={handleAccFilterChange}>
               <SelectTrigger className="w-full">
                 <SelectValue placeholder={t("All accommodations")} />
@@ -517,7 +643,7 @@ function AttendancePage() {
         )}
         <div className="flex items-center justify-end gap-2">
           {editable && sum.pending > 0 && (
-            <div className="flex gap-2">
+            <div className="hidden sm:flex gap-2">
               <Button size="sm" disabled={bulk.isPending} onClick={() => setBulkTarget("worked")}>
                 {t("All pending → Worked")}
               </Button>
@@ -609,20 +735,52 @@ function AttendancePage() {
           )}
           {shown.map((w) => {
             const m = markOf(w.id);
+            const accName = w.accommodation_id
+              ? availableAccommodations.find((a) => a.id === w.accommodation_id)?.name
+              : null;
+
             return (
-              <li key={w.id} className="flex items-center gap-3 p-3">
+              <li key={w.id} className="flex items-center gap-3 p-3 transition-colors hover:bg-muted/30">
                 <WorkerAvatar
                   name={w.full_name}
                   url={w.photo_path ? photos.data?.[w.photo_path] : null}
                   size="sm"
+                  className="h-10 w-10 text-xs shrink-0"
                 />
                 <div className="min-w-0 flex-1">
-                  <div className="truncate font-medium capitalize">{w.full_name}</div>
-                  <div className="text-xs text-muted-foreground">
-                    {w.worker_code} · {t(LABEL[m])}
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="truncate font-semibold capitalize text-foreground">{w.full_name}</span>
+                    <Badge variant="outline" className="font-mono text-[10px] shrink-0">
+                      {w.worker_code}
+                    </Badge>
+                    {accName && (
+                      <Badge variant="secondary" className="text-[9px] shrink-0 capitalize">
+                        {accName}
+                      </Badge>
+                    )}
+                  </div>
+                  <div className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1.5">
+                    <span
+                      className={cn(
+                        "font-semibold",
+                        m === "worked"
+                          ? "text-emerald-700 dark:text-emerald-400"
+                          : m === "not_worked"
+                          ? "text-rose-700 dark:text-rose-400"
+                          : "text-amber-700 dark:text-amber-400",
+                      )}
+                    >
+                      {t(LABEL[m])}
+                    </span>
+                    {w.mobile && (
+                      <>
+                        <span>·</span>
+                        <span>{w.mobile}</span>
+                      </>
+                    )}
                   </div>
                 </div>
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-1 shrink-0">
                   <MarkBtn
                     label="Worked"
                     active={m === "worked"}
@@ -654,12 +812,12 @@ function AttendancePage() {
                     <Button
                       variant="outline"
                       size="sm"
-                      className="ml-1 h-9 gap-1 border-primary/40 px-2 text-primary hover:bg-primary/5 hover:text-primary"
+                      className="ml-1 h-9 gap-1 border-primary/40 px-2 text-primary hover:bg-primary/5 hover:text-primary shadow-2xs font-semibold cursor-pointer"
                       aria-label={`${t("Collect")} ${formatINR(due[w.id] ?? 0)}`}
                       onClick={() => setCollectFor(w.id)}
                     >
                       <IndianRupee className="h-3.5 w-3.5" />
-                      <span className="text-xs font-semibold">{formatINR(due[w.id] ?? 0)}</span>
+                      <span className="text-xs">{formatINR(due[w.id] ?? 0)}</span>
                     </Button>
                   )}
                 </div>
@@ -922,6 +1080,36 @@ function AttendancePage() {
             />
           );
         })()}
+
+      {/* Mobile Sticky Floating Bulk Action Bar */}
+      {editable && sum.pending > 0 && (
+        <div className="fixed bottom-20 inset-x-4 z-40 sm:hidden flex items-center justify-between gap-2 rounded-2xl border bg-background/95 p-2.5 shadow-xl backdrop-blur-md">
+          <div className="px-1 text-xs">
+            <span className="font-bold text-amber-600 dark:text-amber-400">{sum.pending}</span>{" "}
+            <span className="text-muted-foreground">{t("pending marks")}</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <Button
+              size="sm"
+              className="h-8 px-2.5 text-xs font-semibold shadow-xs cursor-pointer gap-1"
+              disabled={bulk.isPending}
+              onClick={() => setBulkTarget("worked")}
+            >
+              <Check className="h-3.5 w-3.5" />
+              <span>{t("All Worked")}</span>
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-8 px-2 text-xs font-semibold cursor-pointer"
+              disabled={bulk.isPending}
+              onClick={() => setBulkTarget("not_worked")}
+            >
+              <span>{t("All Absent")}</span>
+            </Button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

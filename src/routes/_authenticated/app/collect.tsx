@@ -22,6 +22,7 @@ import { AmountForm } from "@/components/money/AmountForm";
 import { DaySelectionCards } from "@/components/money/DaySelectionCards";
 import { useDaySelection } from "@/components/money/useDaySelection";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -128,44 +129,73 @@ function CollectPage() {
     .filter((w) => s || (activeDue[w.id] ?? 0) > 0 || (mode === "rent" && (w.monthly_rent_paise ?? 0) > 0))
     .sort((a, b) => (activeDue[b.id] ?? 0) - (activeDue[a.id] ?? 0));
 
+  const totalDuePaise = useMemo(
+    () => list.reduce((acc, w) => acc + Math.max(0, activeDue[w.id] ?? 0), 0),
+    [list, activeDue],
+  );
+  const workersWithDueCount = useMemo(
+    () => list.filter((w) => (activeDue[w.id] ?? 0) > 0).length,
+    [list, activeDue],
+  );
+
   return (
-    <div className="mx-auto max-w-2xl">
+    <div className="mx-auto max-w-2xl pb-12 sm:pb-6">
       <h1 className="text-2xl font-bold">{t("Collect")}</h1>
 
       {/* Mode Switcher */}
-      <div className="mt-4 flex rounded-lg bg-muted p-1 text-sm">
+      <div className="mt-4 flex rounded-xl bg-muted/80 p-1 text-sm shadow-2xs">
         <button
           type="button"
           className={cn(
-            "flex items-center justify-center gap-1.5 flex-1 rounded-md py-1.5 font-medium transition-colors",
+            "flex items-center justify-center gap-2 flex-1 rounded-lg py-2 font-semibold transition-all cursor-pointer",
             mode === "commission"
-              ? "bg-background text-foreground shadow-sm"
-              : "text-muted-foreground hover:text-foreground"
+              ? "bg-background text-foreground shadow-xs ring-1 ring-border/50"
+              : "text-muted-foreground hover:text-foreground",
           )}
           onClick={() => {
             setMode("commission");
             setSel(null);
           }}
         >
-          <Wallet className="h-4 w-4" />
-          {t("Commission")}
+          <Wallet className="h-4 w-4 text-primary" />
+          <span>{t("Commission")}</span>
         </button>
         <button
           type="button"
           className={cn(
-            "flex items-center justify-center gap-1.5 flex-1 rounded-md py-1.5 font-medium transition-colors",
+            "flex items-center justify-center gap-2 flex-1 rounded-lg py-2 font-semibold transition-all cursor-pointer",
             mode === "rent"
-              ? "bg-background text-foreground shadow-sm"
-              : "text-muted-foreground hover:text-foreground"
+              ? "bg-background text-foreground shadow-xs ring-1 ring-border/50"
+              : "text-muted-foreground hover:text-foreground",
           )}
           onClick={() => {
             setMode("rent");
             setSel(null);
           }}
         >
-          <Home className="h-4 w-4" />
-          {t("Room rent")}
+          <Home className="h-4 w-4 text-primary" />
+          <span>{t("Room rent")}</span>
         </button>
+      </div>
+
+      {/* Summary Banner Card */}
+      <div className="mt-3 rounded-2xl border border-primary/20 bg-gradient-to-br from-card via-card to-primary/[0.04] p-4 shadow-xs">
+        <div className="flex items-center justify-between">
+          <div>
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              {mode === "commission" ? t("Total Outstanding Dues") : t("Total Room Rent Dues")}
+            </div>
+            <div className="text-2xl font-extrabold tracking-tight text-primary mt-0.5">
+              {formatINR(totalDuePaise)}
+            </div>
+          </div>
+          <div className="text-right">
+            <div className="text-[11px] text-muted-foreground">{t("Workers with Dues")}</div>
+            <div className="text-base font-bold text-foreground">
+              {workersWithDueCount} / {workers.length}
+            </div>
+          </div>
+        </div>
       </div>
 
       <div className="relative mt-4">
@@ -193,31 +223,48 @@ function CollectPage() {
         )}
         {list.map((w) => (
           <li key={w.id}>
-            <Button
-              variant="ghost"
-              className="h-auto w-full justify-start gap-3 rounded-none p-3 text-left"
+            <button
+              type="button"
+              className="flex w-full items-center justify-between gap-3 p-3.5 text-left transition-colors hover:bg-muted/40 cursor-pointer"
               onClick={() => setSel(w.id)}
             >
               <WorkerAvatar
                 name={w.full_name}
                 url={w.photo_path ? photos.data?.[w.photo_path] : null}
                 size="sm"
+                className="h-10 w-10 text-xs shrink-0"
               />
               <div className="min-w-0 flex-1">
-                <div className="truncate font-medium capitalize">{w.full_name}</div>
-                <div className="text-xs text-muted-foreground">
-                  {w.worker_code} {w.status === "inactive" && <StatusBadge status="inactive" />}
-                  {mode === "rent" && w.monthly_rent_paise > 0 && (
-                    <span className="ml-1.5 text-muted-foreground">
-                      · {formatINR(w.monthly_rent_paise)}/mo
-                    </span>
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="truncate font-semibold capitalize text-foreground">{w.full_name}</span>
+                  <Badge variant="outline" className="font-mono text-[10px] shrink-0">
+                    {w.worker_code}
+                  </Badge>
+                  {w.status === "inactive" && (
+                    <Badge variant="destructive" className="text-[9px] uppercase shrink-0">
+                      {t("inactive")}
+                    </Badge>
+                  )}
+                </div>
+                <div className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1.5">
+                  {w.mobile && <span>{w.mobile}</span>}
+                  {mode === "rent" && (w.monthly_rent_paise ?? 0) > 0 && (
+                    <>
+                      <span>·</span>
+                      <span>{formatINR(w.monthly_rent_paise)}/mo</span>
+                    </>
                   )}
                 </div>
               </div>
-              <div className="text-right font-semibold">
-                {formatINR(Math.max(0, activeDue[w.id] ?? 0))}
+              <div className="text-right shrink-0">
+                <div className="text-base font-bold text-primary">
+                  {formatINR(Math.max(0, activeDue[w.id] ?? 0))}
+                </div>
+                <span className="text-[10px] font-semibold text-muted-foreground uppercase">
+                  {t("Collect")} ➔
+                </span>
               </div>
-            </Button>
+            </button>
           </li>
         ))}
       </ul>

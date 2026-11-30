@@ -77,8 +77,8 @@ function RentReceiptPage() {
   }
 
   return (
-    <div className="mx-auto max-w-md">
-      <div className="receipt-document rounded-lg border bg-card p-6 print:border-0 shadow-sm">
+    <div className="mx-auto max-w-md pb-24 sm:pb-8">
+      <div className="receipt-document rounded-2xl border bg-card p-5 sm:p-6 print:border-0 shadow-[var(--shadow-soft)]">
         <div className="text-center">
           <div className="text-lg font-bold">{p.company?.name}</div>
           {p.company?.address && (

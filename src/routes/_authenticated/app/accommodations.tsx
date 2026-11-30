@@ -178,21 +178,38 @@ function AccommodationsPage() {
   const isManager = active.role === "owner" || active.role === "manager";
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div className="mx-auto max-w-4xl space-y-5 pb-24 sm:pb-8">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold">{t("Accommodations")}</h1>
-          <p className="text-sm text-muted-foreground">
+          <h1 className="text-2xl font-bold tracking-tight">{t("Accommodations")}</h1>
+          <p className="text-xs sm:text-sm text-muted-foreground">
             {t("Manage worker camps and hostels, and assign them to operators.")}
           </p>
         </div>
         {isManager && (
-          <Button onClick={() => setCreateOpen(true)} className="gap-2 self-start sm:self-auto">
+          <Button onClick={() => setCreateOpen(true)} className="hidden sm:inline-flex gap-2">
             <Plus className="h-4 w-4" />
             {t("Add accommodation")}
           </Button>
         )}
       </div>
+
+      {accommodations.length > 0 && (
+        <div className="grid grid-cols-3 gap-2.5 rounded-xl border bg-card p-3 sm:p-4 shadow-[var(--shadow-soft)]">
+          <div className="text-center sm:text-left">
+            <div className="text-[11px] text-muted-foreground">{t("Accommodations")}</div>
+            <div className="text-lg sm:text-2xl font-bold text-foreground">{accommodations.length}</div>
+          </div>
+          <div className="text-center sm:text-left border-x border-border px-2">
+            <div className="text-[11px] text-muted-foreground">{t("Housed")}</div>
+            <div className="text-lg sm:text-2xl font-bold text-primary">{workers.filter((w) => !!w.accommodation_id).length}</div>
+          </div>
+          <div className="text-center sm:text-left">
+            <div className="text-[11px] text-muted-foreground">{t("Unassigned")}</div>
+            <div className="text-lg sm:text-2xl font-bold text-muted-foreground">{workers.filter((w) => !w.accommodation_id).length}</div>
+          </div>
+        </div>
+      )}
 
       {accommodations.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-xl border border-dashed p-12 text-center">
@@ -439,6 +456,15 @@ function AccommodationsPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      {/* Mobile Floating Action Button */}
+      {isManager && (
+        <div className="fixed bottom-20 right-4 z-40 sm:hidden">
+          <Button onClick={() => setCreateOpen(true)} size="lg" className="h-12 rounded-full px-5 shadow-lg shadow-primary/25">
+            <Plus className="mr-1.5 h-5 w-5" />
+            <span>{t("Add accommodation")}</span>
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

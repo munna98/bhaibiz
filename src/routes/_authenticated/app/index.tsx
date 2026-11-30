@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { BarChart3, CalendarCheck, ChevronRight, HardHat, IndianRupee, Users } from "lucide-react";
 import { formatINR, todayISO, workersQuery } from "@/lib/workers";
 import { formatDate } from "@/lib/dates";
 import { attendanceOnQuery, addDays } from "@/lib/attendance";
@@ -133,87 +134,197 @@ function Dashboard() {
   });
 
   return (
-    <div className="mx-auto max-w-5xl">
-      <div className="flex items-start justify-between gap-4">
+    <div className="mx-auto max-w-5xl pb-24 sm:pb-8">
+      {/* Header and Day Toggle */}
+      <div className="flex items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">{active.company_name || active.company.name}</h1>
-          <p className="text-sm text-muted-foreground">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground truncate max-w-[200px] sm:max-w-none">
+            {active.company_name || active.company.name}
+          </h1>
+          <p className="text-xs sm:text-sm text-muted-foreground capitalize">
             {new Date(selectedDate + "T00:00:00+05:30").toLocaleDateString(language === "ml" ? "ml-IN" : "en-IN", { weekday: "long", day: "numeric", month: "long" })}
           </p>
         </div>
-        <div className="flex shrink-0 items-center gap-1 rounded-lg border bg-muted p-1">
+        <div className="flex shrink-0 items-center gap-1 rounded-xl border bg-muted/60 p-1">
           <button
             onClick={() => setView("yesterday")}
-            className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${view === "yesterday" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+            className={`rounded-lg px-2.5 sm:px-3 py-1 text-xs sm:text-sm font-medium transition-colors ${view === "yesterday" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
           >
             {t("Yesterday")}
           </button>
           <button
             onClick={() => setView("today")}
-            className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${view === "today" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+            className={`rounded-lg px-2.5 sm:px-3 py-1 text-xs sm:text-sm font-medium transition-colors ${view === "today" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
           >
             {t("Today")}
           </button>
         </div>
       </div>
-      <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-3">
+
+      {/* Quick Launch Action Tiles (Mobile & Desktop) */}
+      <div className="mt-4 grid grid-cols-4 gap-2 sm:gap-3">
+        <Link
+          to="/app/attendance"
+          className="flex flex-col items-center justify-center rounded-2xl border bg-card p-2.5 sm:p-3 text-center shadow-[var(--shadow-soft)] hover:bg-muted/40 transition-colors group active:scale-95"
+        >
+          <div className="flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-xl bg-primary/10 text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
+            <CalendarCheck className="h-5 w-5" />
+          </div>
+          <span className="mt-1.5 text-xs font-semibold text-foreground truncate w-full">{t("Attendance")}</span>
+          <span className="text-[10px] text-muted-foreground hidden sm:block">{workedCount ?? 0} {t("worked")}</span>
+        </Link>
+
+        <Link
+          to="/app/collect"
+          className="flex flex-col items-center justify-center rounded-2xl border bg-card p-2.5 sm:p-3 text-center shadow-[var(--shadow-soft)] hover:bg-muted/40 transition-colors group active:scale-95"
+        >
+          <div className="flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 group-hover:bg-emerald-600 group-hover:text-white transition-colors">
+            <IndianRupee className="h-5 w-5" />
+          </div>
+          <span className="mt-1.5 text-xs font-semibold text-foreground truncate w-full">{t("Collect")}</span>
+          <span className="text-[10px] text-muted-foreground hidden sm:block">{formatINR(collectedAmount)}</span>
+        </Link>
+
+        <Link
+          to={isOperator ? "/app/attendance" : "/app/workers"}
+          className="flex flex-col items-center justify-center rounded-2xl border bg-card p-2.5 sm:p-3 text-center shadow-[var(--shadow-soft)] hover:bg-muted/40 transition-colors group active:scale-95"
+        >
+          <div className="flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 group-hover:bg-amber-600 group-hover:text-white transition-colors">
+            {isOperator ? <HardHat className="h-5 w-5" /> : <Users className="h-5 w-5" />}
+          </div>
+          <span className="mt-1.5 text-xs font-semibold text-foreground truncate w-full">{isOperator ? t("Muster") : t("Workers")}</span>
+          <span className="text-[10px] text-muted-foreground hidden sm:block">{activeCount ?? 0} {t("active")}</span>
+        </Link>
+
+        <Link
+          to="/app/reports"
+          search={{ kind: "outstanding" }}
+          className="flex flex-col items-center justify-center rounded-2xl border bg-card p-2.5 sm:p-3 text-center shadow-[var(--shadow-soft)] hover:bg-muted/40 transition-colors group active:scale-95"
+        >
+          <div className="flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400 group-hover:bg-purple-600 group-hover:text-white transition-colors">
+            <BarChart3 className="h-5 w-5" />
+          </div>
+          <span className="mt-1.5 text-xs font-semibold text-foreground truncate w-full">{t("Reports")}</span>
+          <span className="text-[10px] text-muted-foreground hidden sm:block">{t("Passbook")}</span>
+        </Link>
+      </div>
+
+      {/* Pending Attendance Alert Banner */}
+      {pendingCount && view === "today" ? (
+        <Link
+          to="/app/attendance"
+          className="mt-3.5 flex items-center justify-between rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-3 text-sm font-medium text-amber-800 dark:text-amber-200 hover:bg-amber-500/15 transition-colors"
+        >
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-amber-500/25 text-xs font-bold text-amber-800 dark:text-amber-200">
+              {pendingCount}
+            </span>
+            <span className="text-xs sm:text-sm font-semibold">{t("Attendance pending today")}</span>
+          </div>
+          <span className="inline-flex items-center text-xs font-semibold text-amber-700 dark:text-amber-300">
+            {t("Mark now")} <ChevronRight className="ml-1 h-3.5 w-3.5" />
+          </span>
+        </Link>
+      ) : null}
+
+      {/* Stat Cards Grid */}
+      <div className="mt-4 sm:mt-5 grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-3">
         {cards.map((c) => (
-          <div key={c.label} className="rounded-xl border bg-card p-4 shadow-[var(--shadow-soft)]">
-            <div className="text-xs text-muted-foreground">{t(c.label)}</div>
-            <div className="mt-2 text-2xl font-bold text-foreground">{c.value ?? "—"}</div>
+          <div key={c.label} className="rounded-2xl border bg-card p-3.5 sm:p-4 shadow-[var(--shadow-soft)]">
+            <div className="text-[11px] sm:text-xs text-muted-foreground leading-tight">{t(c.label)}</div>
+            <div className="mt-1.5 text-xl sm:text-2xl font-bold tracking-tight text-foreground">{c.value ?? "—"}</div>
           </div>
         ))}
       </div>
-      <section className="mt-8">
-        <h2 className="text-lg font-semibold">{t("Last 7 days")}</h2>
-        <div className="mt-3 overflow-x-auto">
+
+      {/* Last 7 Days History Section */}
+      <section className="mt-6 sm:mt-8">
+        <div className="flex items-center justify-between mb-3">
+          <h2 className="text-base sm:text-lg font-bold text-foreground">{t("Last 7 days")}</h2>
+          <span className="text-xs text-muted-foreground">{t("Tap a day to view attendance")}</span>
+        </div>
+
+        {/* Mobile View: Passbook Day Cards */}
+        <div className="space-y-2 sm:hidden">
+          {trend.map((d) => (
+            <button
+              key={d.date}
+              type="button"
+              onClick={() => navigate({ to: "/app/attendance", search: { date: d.date } })}
+              className={`w-full flex items-center justify-between rounded-xl border bg-card p-3 text-left shadow-[var(--shadow-soft)] transition-colors active:bg-muted/60 ${
+                d.date === selectedDate ? "border-primary/50 bg-primary/5" : ""
+              }`}
+            >
+              <div>
+                <div className="flex items-center gap-1.5">
+                  <span className="text-sm font-semibold text-foreground">{formatDate(d.date)}</span>
+                  {d.date === today ? (
+                    <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-bold text-primary">{t("today")}</span>
+                  ) : d.date === yesterday ? (
+                    <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">{t("yesterday")}</span>
+                  ) : null}
+                </div>
+                <div className="mt-0.5 text-xs text-muted-foreground">
+                  {t("Earned")}: <span className="font-medium text-foreground">{formatINR(d.earned)}</span>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="text-right">
+                  <div className="text-xs text-muted-foreground">{t("Collected")}</div>
+                  <div className="text-sm font-bold text-emerald-600 dark:text-emerald-400">{formatINR(d.collected)}</div>
+                </div>
+                <ChevronRight className="h-4 w-4 text-muted-foreground/60" />
+              </div>
+            </button>
+          ))}
+        </div>
+
+        {/* Desktop View: Table */}
+        <div className="hidden sm:block overflow-hidden rounded-xl border bg-card shadow-[var(--shadow-soft)]">
           <table className="w-full text-left text-sm">
-            <thead className="border-y">
+            <thead className="border-b bg-muted/40">
               <tr>
-                <th className="py-3">{t("Date")}</th>
-                <th>{t("Earned")}</th>
-                <th>{t("Collected")}</th>
+                <th className="py-3 px-4 font-semibold">{t("Date")}</th>
+                <th className="py-3 px-4 font-semibold">{t("Earned")}</th>
+                <th className="py-3 px-4 font-semibold">{t("Collected")}</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y">
               {trend.map((d) => (
                 <tr
                   key={d.date}
                   onClick={() => navigate({ to: "/app/attendance", search: { date: d.date } })}
-                  className={`border-b cursor-pointer transition-colors hover:bg-muted/50 ${
+                  className={`cursor-pointer transition-colors hover:bg-muted/50 ${
                     d.date === selectedDate ? "bg-accent/20 font-medium" : ""
                   }`}
                 >
-                  <td className="py-3">
+                  <td className="py-3 px-4">
                     {formatDate(d.date)}
                     {d.date === today ? (
-                      <span className="ml-1.5 text-xs text-primary">{t("today")}</span>
+                      <span className="ml-1.5 text-xs font-semibold text-primary">{t("today")}</span>
                     ) : d.date === yesterday ? (
                       <span className="ml-1.5 text-xs text-muted-foreground">{t("yesterday")}</span>
                     ) : null}
                   </td>
-                  <td>{formatINR(d.earned)}</td>
-                  <td>{formatINR(d.collected)}</td>
+                  <td className="py-3 px-4">{formatINR(d.earned)}</td>
+                  <td className="py-3 px-4 font-medium text-emerald-600 dark:text-emerald-400">{formatINR(d.collected)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       </section>
+
       {workers.data?.length === 0 ? (
         isOperator ? (
           <div className="mt-6 rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">
             {t("No accommodations or workers assigned yet. Please contact your company owner.")}
           </div>
         ) : (
-          <div className="mt-6 border-t py-6 text-sm text-muted-foreground">
+          <div className="mt-6 rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">
             {t("No workers yet")} · <Link to="/app/workers" className="font-medium text-primary underline">{t("Add your first worker")}</Link>
           </div>
         )
-      ) : pendingCount && view === "today" ? (
-        <Link to="/app/attendance" className="mt-6 block rounded-xl border border-accent bg-accent/20 p-4 text-sm font-medium">
-          {pendingCount} · {t("Pending today")} — {t("Attendance")} →
-        </Link>
       ) : null}
     </div>
   );

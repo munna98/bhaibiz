@@ -100,10 +100,10 @@ function AuditContent() {
     );
 
   return (
-    <div className="mx-auto max-w-5xl">
-      <h1 className="text-2xl font-bold">{t("Audit history")}</h1>
+    <div className="mx-auto max-w-5xl pb-24 sm:pb-8">
+      <h1 className="text-2xl font-bold tracking-tight">{t("Audit history")}</h1>
 
-      <div className="mt-5 grid gap-3 sm:grid-cols-3">
+      <div className="mt-4 sm:mt-5 grid gap-3 sm:grid-cols-3">
         <div>
           <Label htmlFor="audit-from">{t("From")}</Label>
           <DateInput id="audit-from" max={dates.to} value={dates.from} onChange={(v) => update("from", v)} />
@@ -126,24 +126,24 @@ function AuditContent() {
         </div>
       </div>
 
-      <ul className="mt-6 divide-y border-y">
+      <ul className="mt-5 divide-y overflow-hidden rounded-2xl border bg-card shadow-[var(--shadow-soft)]">
         {rows.slice(0, limit).map((r) => {
           const details = r.details && typeof r.details === "object" && !Array.isArray(r.details) ? r.details : {};
           const amount = typeof details["amount_paise"] === "number" ? details["amount_paise"] : null;
           return (
-            <li key={r.id} className="flex flex-col justify-between gap-2 py-4 sm:flex-row">
+            <li key={r.id} className="flex flex-col justify-between gap-2 p-3.5 sm:p-4 hover:bg-muted/30 transition-colors sm:flex-row">
               <div>
-                <p className="font-medium">{actionLabel(r.action)}</p>
-                <p className="text-sm text-muted-foreground">{t("Entity")}: {t(r.entity)} · {r.entity_id?.slice(0, 8) ?? "—"}</p>
-                {amount !== null && <p className="text-sm">{t("Amount")}: {formatINR(amount)}</p>}
-                {typeof details["reason"] === "string" && <p className="text-sm">{details["reason"]}</p>}
+                <p className="font-semibold text-sm sm:text-base text-foreground">{actionLabel(r.action)}</p>
+                <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">{t("Entity")}: {t(r.entity)} · {r.entity_id?.slice(0, 8) ?? "—"}</p>
+                {amount !== null && <p className="text-xs sm:text-sm font-medium text-emerald-600 dark:text-emerald-400">{t("Amount")}: {formatINR(amount)}</p>}
+                {typeof details["reason"] === "string" && <p className="text-xs sm:text-sm">{details["reason"]}</p>}
                 {typeof details["work_date"] === "string" && (
-                  <p className="text-sm">
+                  <p className="text-xs sm:text-sm">
                     {formatDate(details["work_date"])} · {typeof details["status"] === "string" ? t(details["status"] === "worked" ? "Worked" : details["status"] === "not_worked" ? "Not worked" : details["status"]) : ""}
                   </p>
                 )}
               </div>
-              <div className="text-sm text-muted-foreground sm:text-right">
+              <div className="text-xs text-muted-foreground sm:text-right shrink-0">
                 <p>{formatDateTime(r.at)}</p>
                 <p>{t("Recorded by")}: {r.actor_id.slice(0, 8)}</p>
               </div>
@@ -152,9 +152,9 @@ function AuditContent() {
         })}
       </ul>
 
-      {!rows.length && <p className="py-8 text-muted-foreground">{t("No records for these filters.")}</p>}
+      {!rows.length && <p className="py-8 text-center text-sm text-muted-foreground">{t("No records for these filters.")}</p>}
       {rows.length > limit && (
-        <Button className="mt-4" variant="outline" onClick={() => setLimit((n) => n + 100)}>{t("Load more")}</Button>
+        <Button className="mt-4 w-full sm:w-auto" variant="outline" onClick={() => setLimit((n) => n + 100)}>{t("Load more")}</Button>
       )}
     </div>
   );

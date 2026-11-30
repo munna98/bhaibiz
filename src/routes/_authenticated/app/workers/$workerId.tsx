@@ -4,7 +4,7 @@ import { useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-quer
 import { useServerFn } from "@tanstack/react-start";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { ArrowLeft, Building2, Camera, Eye, FileText, FileUp, Pencil, Phone, ZoomIn } from "lucide-react";
+import { ArrowLeft, Building2, Camera, Eye, FileText, FileUp, MessageCircle, Pencil, Phone, ZoomIn } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { myMembershipsQuery, pickActive } from "@/lib/company";
 import { accommodationsQuery } from "@/lib/accommodations";
@@ -108,46 +108,71 @@ function Profile({ worker }: { worker: Worker }) {
   }
 
   return (
-    <div className="mx-auto max-w-3xl">
-      <Link to="/app/workers" className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="mr-1 h-4 w-4" /> {t("Workers")}</Link>
+    <div className="mx-auto max-w-3xl pb-24 sm:pb-8">
+      <div className="flex items-center justify-between">
+        <Link to="/app/workers" className="inline-flex items-center text-sm font-medium text-muted-foreground hover:text-foreground">
+          <ArrowLeft className="mr-1.5 h-4 w-4" /> {t("Workers")}
+        </Link>
+        <span className="text-xs font-mono font-medium text-muted-foreground bg-muted px-2 py-0.5 rounded">
+          {worker.worker_code}
+        </span>
+      </div>
 
-      <div className="mt-3 rounded-xl border bg-card p-5 shadow-[var(--shadow-soft)]">
-        <div className="flex flex-wrap items-start gap-4">
-          <div className="relative">
-            {photo.data ? (
-              <button
-                type="button"
-                onClick={() => setPhotoOpen(true)}
-                className="group relative block rounded-full focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 cursor-zoom-in"
-                title={t("Click to view full photo")}
-                aria-label={t("View full photo")}
-              >
-                <WorkerAvatar name={worker.full_name} url={photo.data} size="lg" />
-                <div className="absolute inset-0 flex items-center justify-center rounded-full bg-black/30 opacity-0 transition-opacity group-hover:opacity-100">
-                  <ZoomIn className="h-6 w-6 text-white" />
-                </div>
-              </button>
-            ) : (
-              <WorkerAvatar name={worker.full_name} url={photo.data} size="lg" />
-            )}
-            {canManageWorkers(role) && (
-              <>
-                <Button
-                  variant="outline"
-                  size="icon"
+      <div className="mt-3 rounded-2xl border bg-card p-4 sm:p-5 shadow-[var(--shadow-soft)]">
+        <div className="flex flex-col sm:flex-row sm:items-start gap-4">
+          <div className="flex items-center sm:items-start gap-3.5">
+            <div className="relative shrink-0">
+              {photo.data ? (
+                <button
                   type="button"
-                  aria-label={t("Change photo")}
-                  onClick={() => photoInput.current?.click()}
-                  className="absolute -bottom-1 -right-1 rounded-full border bg-card p-1.5 shadow"
+                  onClick={() => setPhotoOpen(true)}
+                  className="group relative block rounded-full focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 cursor-zoom-in"
+                  title={t("Click to view full photo")}
+                  aria-label={t("View full photo")}
                 >
-                  <Camera className="h-3.5 w-3.5" />
-                </Button>
-                <input ref={photoInput} type="file" accept="image/*" capture="user" className="sr-only" onChange={(e) => onPhoto(e.target.files?.[0])} />
-              </>
-            )}
+                  <WorkerAvatar name={worker.full_name} url={photo.data} size="lg" />
+                  <div className="absolute inset-0 flex items-center justify-center rounded-full bg-black/30 opacity-0 transition-opacity group-hover:opacity-100">
+                    <ZoomIn className="h-6 w-6 text-white" />
+                  </div>
+                </button>
+              ) : (
+                <WorkerAvatar name={worker.full_name} url={photo.data} size="lg" />
+              )}
+              {canManageWorkers(role) && (
+                <>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    type="button"
+                    aria-label={t("Change photo")}
+                    onClick={() => photoInput.current?.click()}
+                    className="absolute -bottom-1 -right-1 h-7 w-7 rounded-full border bg-card p-0 shadow"
+                  >
+                    <Camera className="h-3.5 w-3.5" />
+                  </Button>
+                  <input ref={photoInput} type="file" accept="image/*" capture="user" className="sr-only" onChange={(e) => onPhoto(e.target.files?.[0])} />
+                </>
+              )}
+            </div>
+
+            <div className="min-w-0 flex-1 sm:hidden">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <h1 className="text-xl font-bold capitalize text-foreground truncate">{worker.full_name}</h1>
+                <StatusBadge status={worker.status} />
+              </div>
+              <div className="text-xs text-muted-foreground mt-0.5">
+                {worker.category ? `${worker.category} · ` : ""}{t("Joined")} {formatDate(worker.joining_date)}
+              </div>
+              {acc && (
+                <span className="mt-1 inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
+                  <Building2 className="h-3 w-3" />
+                  <span>{acc.name}</span>
+                </span>
+              )}
+            </div>
           </div>
-          <div className="min-w-0 flex-1">
+
+          <div className="hidden sm:block min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-2xl font-bold capitalize">{worker.full_name}</h1>
               <StatusBadge status={worker.status} />
@@ -165,42 +190,71 @@ function Profile({ worker }: { worker: Worker }) {
               <Phone className="h-3.5 w-3.5" /> {worker.mobile}
             </a>
           </div>
-          <div className="flex flex-wrap items-center justify-end gap-4 text-right">
-            {(worker.monthly_rent_paise ?? 0) > 0 && (
-              <div>
-                <div className="text-xs text-muted-foreground">{t("Monthly rent")}</div>
-                <div className="text-xl font-bold text-foreground">{formatINR(worker.monthly_rent_paise!)}</div>
-                <div className="text-xs text-muted-foreground">{t("per month")}</div>
+
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end sm:gap-4 sm:text-right">
+            <div className="rounded-xl bg-primary/5 p-3 sm:bg-transparent sm:p-0">
+              <div className="text-[11px] text-muted-foreground">{t("Today's rate")}</div>
+              <div className="text-xl sm:text-2xl font-bold text-primary">{rate ? formatINR(rate) : "—"}</div>
+              <div className="text-[10px] text-muted-foreground">{t("per worked day")}</div>
+            </div>
+            {(worker.monthly_rent_paise ?? 0) > 0 ? (
+              <div className="rounded-xl bg-muted/40 p-3 sm:bg-transparent sm:p-0">
+                <div className="text-[11px] text-muted-foreground">{t("Monthly rent")}</div>
+                <div className="text-xl sm:text-xl font-bold text-foreground">{formatINR(worker.monthly_rent_paise!)}</div>
+                <div className="text-[10px] text-muted-foreground">{t("per month")}</div>
+              </div>
+            ) : (
+              <div className="rounded-xl bg-muted/40 p-3 sm:hidden">
+                <div className="text-[11px] text-muted-foreground">{t("Monthly rent")}</div>
+                <div className="text-xl font-bold text-muted-foreground/60">—</div>
+                <div className="text-[10px] text-muted-foreground">{t("No rent")}</div>
               </div>
             )}
-            <div>
-              <div className="text-xs text-muted-foreground">{t("Today's rate")}</div>
-              <div className="text-2xl font-bold text-primary">{rate ? formatINR(rate) : "—"}</div>
-              <div className="text-xs text-muted-foreground">{t("per worked day")}</div>
-            </div>
           </div>
         </div>
-        {canManageWorkers(role) && (
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Button variant="outline" size="sm" asChild>
-              <Link to="/app/workers/$workerId/edit" params={{ workerId: worker.id }}><Pencil className="mr-1 h-3.5 w-3.5" /> {t("Edit details")}</Link>
-            </Button>
-            <Button variant="outline" size="sm" onClick={() => setStatusOpen(true)}>
-              {worker.status === "active" ? t("Mark inactive") : t("Mark active again")}
-            </Button>
-          </div>
-        )}
+
+        <div className="mt-4 flex flex-wrap items-center gap-2 pt-3 border-t">
+          <a
+            href={`tel:${worker.mobile}`}
+            className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 rounded-lg border bg-background px-3 py-2 text-xs font-medium text-foreground hover:bg-muted"
+          >
+            <Phone className="h-3.5 w-3.5 text-primary" />
+            <span>{worker.mobile}</span>
+          </a>
+          {worker.mobile && (
+            <a
+              href={`https://wa.me/91${worker.mobile.replace(/\D/g, "")}`}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg border bg-background px-3 py-2 text-xs font-medium text-foreground hover:bg-muted"
+              title="WhatsApp"
+            >
+              <MessageCircle className="h-3.5 w-3.5 text-emerald-600" />
+              <span className="hidden sm:inline">WhatsApp</span>
+            </a>
+          )}
+          {canManageWorkers(role) && (
+            <>
+              <Button variant="outline" size="sm" asChild className="h-8 text-xs">
+                <Link to="/app/workers/$workerId/edit" params={{ workerId: worker.id }}><Pencil className="mr-1 h-3.5 w-3.5" /> {t("Edit details")}</Link>
+              </Button>
+              <Button variant="outline" size="sm" onClick={() => setStatusOpen(true)} className="h-8 text-xs">
+                {worker.status === "active" ? t("Mark inactive") : t("Mark active again")}
+              </Button>
+            </>
+          )}
+        </div>
       </div>
 
-      <Tabs defaultValue="details" className="mt-5">
-        <TabsList className="w-full justify-start overflow-x-auto">
-          <TabsTrigger value="details">{t("Details")}</TabsTrigger>
-          <TabsTrigger value="ledger">{t("Ledger")}</TabsTrigger>
-          <TabsTrigger value="rent">{t("Rent")}</TabsTrigger>
-          <TabsTrigger value="advances">{t("Advances")}</TabsTrigger>
-          <TabsTrigger value="identity">{t("Aadhaar")}</TabsTrigger>
-          <TabsTrigger value="rates">{t("Rate history")}</TabsTrigger>
-          <TabsTrigger value="status">{t("Status history")}</TabsTrigger>
+      <Tabs defaultValue="details" className="mt-4 sm:mt-5">
+        <TabsList className="w-full justify-start overflow-x-auto no-scrollbar scroll-smooth flex p-1 bg-muted/60 rounded-xl">
+          <TabsTrigger value="details" className="text-xs sm:text-sm">{t("Details")}</TabsTrigger>
+          <TabsTrigger value="ledger" className="text-xs sm:text-sm">{t("Ledger")}</TabsTrigger>
+          <TabsTrigger value="rent" className="text-xs sm:text-sm">{t("Rent")}</TabsTrigger>
+          <TabsTrigger value="advances" className="text-xs sm:text-sm">{t("Advances")}</TabsTrigger>
+          <TabsTrigger value="identity" className="text-xs sm:text-sm">{t("Aadhaar")}</TabsTrigger>
+          <TabsTrigger value="rates" className="text-xs sm:text-sm">{t("Rate history")}</TabsTrigger>
+          <TabsTrigger value="status" className="text-xs sm:text-sm">{t("Status history")}</TabsTrigger>
         </TabsList>
         <TabsContent value="details"><Details worker={worker} /></TabsContent>
         <TabsContent value="ledger"><WorkerLedger workerId={worker.id} companyId={cid} role={active.role} /></TabsContent>

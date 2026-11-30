@@ -275,7 +275,7 @@ function TeamPage() {
   if (active.role !== "owner") return <p className="text-muted-foreground">Only the owner can manage the team.</p>;
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="mx-auto max-w-3xl space-y-6 pb-24 sm:pb-8">
       <h1 className="text-2xl font-bold">{t("Team")}</h1>
 
       {/* Add Member Form */}

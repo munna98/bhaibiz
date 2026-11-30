@@ -52,20 +52,20 @@ function SettingsPage() {
   }
 
   return (
-    <form onSubmit={save} className="mx-auto max-w-xl space-y-4">
-      <h1 className="text-2xl font-bold">{t("Company")}</h1>
-      <div className="space-y-4 rounded-xl border bg-card p-5 shadow-[var(--shadow-soft)]">
-        <div className="space-y-1.5"><Label htmlFor="n">{t("Name")}</Label><Input id="n" value={name} onChange={(e) => setName(e.target.value)} required /></div>
-        <div className="space-y-1.5"><Label htmlFor="p">{t("Phone")}</Label><Input id="p" value={phone} onChange={(e) => setPhone(e.target.value)} /></div>
-        <div className="space-y-1.5"><Label htmlFor="a">{t("Address")}</Label><Textarea id="a" value={address} onChange={(e) => setAddress(e.target.value)} /></div>
+    <form onSubmit={save} className="mx-auto max-w-xl space-y-4 pb-24 sm:pb-8">
+      <h1 className="text-2xl font-bold tracking-tight">{t("Company")}</h1>
+      <div className="space-y-4 rounded-2xl border bg-card p-4 sm:p-5 shadow-[var(--shadow-soft)]">
+        <div className="space-y-1.5"><Label htmlFor="n">{t("Name")}</Label><Input id="n" className="h-10 text-sm" value={name} onChange={(e) => setName(e.target.value)} required /></div>
+        <div className="space-y-1.5"><Label htmlFor="p">{t("Phone")}</Label><Input id="p" className="h-10 text-sm" value={phone} onChange={(e) => setPhone(e.target.value)} /></div>
+        <div className="space-y-1.5"><Label htmlFor="a">{t("Address")}</Label><Textarea id="a" className="text-sm" value={address} onChange={(e) => setAddress(e.target.value)} /></div>
         <div className="space-y-1.5">
           <Label htmlFor="r">{t("Receipt prefix")}</Label>
-          <Input id="r" value={prefix} maxLength={8} onChange={(e) => setPrefix(e.target.value)} />
+          <Input id="r" className="h-10 text-sm" value={prefix} maxLength={8} onChange={(e) => setPrefix(e.target.value)} />
           <p className="text-xs text-muted-foreground">
             {t("Receipt example")}: {formatReceiptNo((prefix || "RCPT").toUpperCase(), new Date().getFullYear(), 1)} · {t("Sequence restarts each year.")}
           </p>
         </div>
-        <Button type="submit" disabled={busy}>{t("Save")}</Button>
+        <Button type="submit" size="lg" className="w-full sm:w-auto" disabled={busy}>{t("Save")}</Button>
       </div>
     </form>
   );
