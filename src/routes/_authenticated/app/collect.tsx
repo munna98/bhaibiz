@@ -6,7 +6,7 @@ import { ArrowLeft, Home, Search, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { myMembershipsQuery, pickActive } from "@/lib/company";
-import { formatDate, formatINR, nonNegativeRupeesToPaise, workersQuery } from "@/lib/workers";
+import { formatDate, formatINR, nonNegativeRupeesToPaise, photosQuery, workersQuery } from "@/lib/workers";
 import { balancesQuery, canRecordPayment, invalidateMoney, unpaidDaysQuery } from "@/lib/money";
 import {
   currentPeriod,
@@ -64,6 +64,12 @@ function CollectPage() {
   const { data: balances } = useSuspenseQuery(balancesQuery(cid));
   const { data: rentBalances } = useQuery(workerRentBalancesQuery(cid));
 
+  const paths = useMemo(
+    () => workers.map((w) => w.photo_path).filter((p): p is string => !!p),
+    [workers],
+  );
+  const photos = useQuery(photosQuery(cid, paths));
+
   const [mode, setMode] = useState<"commission" | "rent">("commission");
   const [q, setQ] = useState("");
   const [sel, setSel] = useState<string | null>(null);
@@ -88,12 +94,14 @@ function CollectPage() {
 
   const worker = workers.find((w) => w.id === sel);
   if (worker) {
+    const photoUrl = worker.photo_path ? (photos.data?.[worker.photo_path] ?? null) : null;
     if (mode === "rent") {
       return (
         <CollectRentFor
           worker={worker}
           due={rentDue[worker.id] ?? 0}
           monthlyRent={worker.monthly_rent_paise ?? 0}
+          photoUrl={photoUrl}
           onBack={() => setSel(null)}
         />
       );
@@ -102,6 +110,7 @@ function CollectPage() {
       <CollectFor
         worker={worker}
         due={commissionDue[worker.id] ?? 0}
+        photoUrl={photoUrl}
         onBack={() => setSel(null)}
       />
     );
@@ -189,7 +198,11 @@ function CollectPage() {
               className="h-auto w-full justify-start gap-3 rounded-none p-3 text-left"
               onClick={() => setSel(w.id)}
             >
-              <WorkerAvatar name={w.full_name} size="sm" />
+              <WorkerAvatar
+                name={w.full_name}
+                url={w.photo_path ? photos.data?.[w.photo_path] : null}
+                size="sm"
+              />
               <div className="min-w-0 flex-1">
                 <div className="truncate font-medium capitalize">{w.full_name}</div>
                 <div className="text-xs text-muted-foreground">
@@ -216,11 +229,13 @@ function CollectRentFor({
   worker,
   due,
   monthlyRent,
+  photoUrl,
   onBack,
 }: {
   worker: { id: string; full_name: string; worker_code: string };
   due: number;
   monthlyRent: number;
+  photoUrl?: string | null | undefined;
   onBack: () => void;
 }) {
   const t = useT();
@@ -261,12 +276,17 @@ function CollectRentFor({
         <ArrowLeft className="mr-1 h-4 w-4" /> {t("Back")}
       </Button>
       <div className="mt-2 rounded-xl border bg-card p-4">
-        <div className="font-semibold">
-          <span className="capitalize">{worker.full_name}</span>{" "}
-          <span className="text-sm text-muted-foreground">{worker.worker_code}</span>
+        <div className="flex items-center gap-3">
+          <WorkerAvatar name={worker.full_name} url={photoUrl} size="md" />
+          <div className="min-w-0 flex-1">
+            <div className="font-semibold">
+              <span className="capitalize">{worker.full_name}</span>{" "}
+              <span className="text-sm font-normal text-muted-foreground">{worker.worker_code}</span>
+            </div>
+            <div className="mt-1 text-sm text-muted-foreground">{t("Rent due now")}</div>
+            <div className="text-3xl font-bold">{formatINR(Math.max(0, due))}</div>
+          </div>
         </div>
-        <div className="mt-1 text-sm text-muted-foreground">{t("Rent due now")}</div>
-        <div className="text-3xl font-bold">{formatINR(Math.max(0, due))}</div>
       </div>
       <div className="mt-4 space-y-4">
         <div className="space-y-1.5">
@@ -301,10 +321,12 @@ function CollectRentFor({
 function CollectFor({
   worker,
   due,
+  photoUrl,
   onBack,
 }: {
   worker: { id: string; full_name: string; worker_code: string };
   due: number;
+  photoUrl?: string | null | undefined;
   onBack: () => void;
 }) {
   const t = useT();
@@ -350,12 +372,17 @@ function CollectFor({
         <ArrowLeft className="mr-1 h-4 w-4" /> {t("Back")}
       </Button>
       <div className="mt-2 rounded-xl border bg-card p-4">
-        <div className="font-semibold">
-          <span className="capitalize">{worker.full_name}</span>{" "}
-          <span className="text-sm text-muted-foreground">{worker.worker_code}</span>
+        <div className="flex items-center gap-3">
+          <WorkerAvatar name={worker.full_name} url={photoUrl} size="md" />
+          <div className="min-w-0 flex-1">
+            <div className="font-semibold">
+              <span className="capitalize">{worker.full_name}</span>{" "}
+              <span className="text-sm font-normal text-muted-foreground">{worker.worker_code}</span>
+            </div>
+            <div className="mt-1 text-sm text-muted-foreground">{t("Due now")}</div>
+            <div className="text-3xl font-bold">{formatINR(Math.max(0, due))}</div>
+          </div>
         </div>
-        <div className="mt-1 text-sm text-muted-foreground">{t("Due now")}</div>
-        <div className="text-3xl font-bold">{formatINR(Math.max(0, due))}</div>
       </div>
       <div className="mt-4">
         <AmountForm
