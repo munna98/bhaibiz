@@ -16,6 +16,7 @@ import {
   SheetDescription,
 } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
+import { WorkerAvatar } from "@/components/workers/WorkerFields";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -292,29 +293,35 @@ export function BalanceExposureView({
               <CardContent className="p-4 space-y-3">
                 {/* Worker Header & Due Amount Badge */}
                 <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <Link
-                        to="/app/workers/$workerId"
-                        params={{ workerId: r.worker.id }}
-                        className="font-bold text-sm sm:text-base text-primary hover:underline"
-                      >
-                        {r.worker.full_name}
-                      </Link>
-                      <Badge variant="outline" className="font-mono text-[10px]">
-                        {r.worker.worker_code}
-                      </Badge>
-                      {accName && (
-                        <Badge variant="secondary" className="text-[10px]">
-                          {accName}
+                  <div className="flex items-start gap-2.5">
+                    <WorkerAvatar
+                      name={r.worker.full_name}
+                      size="sm"
+                      className="h-8 w-8 text-xs shrink-0 mt-0.5"
+                    />
+                    <div>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <Link
+                          to="/app/workers/$workerId"
+                          params={{ workerId: r.worker.id }}
+                          className="font-bold text-sm sm:text-base text-primary hover:underline"
+                        >
+                          {r.worker.full_name}
+                        </Link>
+                        <Badge variant="outline" className="font-mono text-[10px]">
+                          {r.worker.worker_code}
                         </Badge>
-                      )}
-                      {r.worker.status === "inactive" && (
-                        <Badge variant="destructive" className="text-[9px] uppercase">
-                          {t("inactive")}
-                        </Badge>
-                      )}
-                    </div>
+                        {accName && (
+                          <Badge variant="secondary" className="text-[10px]">
+                            {accName}
+                          </Badge>
+                        )}
+                        {r.worker.status === "inactive" && (
+                          <Badge variant="destructive" className="text-[9px] uppercase">
+                            {t("inactive")}
+                          </Badge>
+                        )}
+                      </div>
 
                     <div className="text-xs text-muted-foreground mt-0.5 flex items-center gap-2">
                       {isOutstanding && r.lastWorkDate && (
@@ -332,9 +339,10 @@ export function BalanceExposureView({
                       )}
                     </div>
                   </div>
+                </div>
 
-                  {/* Net Due Highlight */}
-                  <div className="text-right">
+                {/* Net Due Highlight */}
+                <div className="text-right">
                     <div className="text-[11px] text-muted-foreground">
                       {t(isOutstanding ? "Net Balance" : "Advance Loan")}
                     </div>

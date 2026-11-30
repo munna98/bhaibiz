@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { myMembershipsQuery, pickActive } from "@/lib/company";
+import { myMembershipsQuery, myProfileQuery, pickActive } from "@/lib/company";
 import { formatDate, formatINR, photosQuery, todayISO, workersQuery } from "@/lib/workers";
 import {
   addDays,
@@ -69,7 +69,11 @@ import { AmountForm, type AmountValues } from "@/components/money/AmountForm";
 import { DaySelectionCards } from "@/components/money/DaySelectionCards";
 import { useDaySelection } from "@/components/money/useDaySelection";
 import { DateInput } from "@/components/ui/date-input";
-import { accommodationsQuery } from "@/lib/accommodations";
+import {
+  accommodationsQuery,
+  filterAccommodationsForRole,
+  operatorAccommodationsQuery,
+} from "@/lib/accommodations";
 import {
   Select,
   SelectContent,
@@ -103,7 +107,21 @@ export const Route = createFileRoute("/_authenticated/app/attendance")({
   }),
   loader: async ({ context }) => {
     const active = pickActive(await context.queryClient.ensureQueryData(myMembershipsQuery()));
-    if (active) await context.queryClient.ensureQueryData(workersQuery(active.company_id));
+    if (active) {
+      const profile = await context.queryClient.ensureQueryData(myProfileQuery());
+      const promises: Promise<unknown>[] = [
+        context.queryClient.ensureQueryData(workersQuery(active.company_id)),
+        context.queryClient.ensureQueryData(accommodationsQuery(active.company_id)),
+      ];
+      if (active.role === "operator" && profile?.id) {
+        promises.push(
+          context.queryClient.ensureQueryData(
+            operatorAccommodationsQuery(active.company_id, profile.id),
+          ),
+        );
+      }
+      await Promise.all(promises);
+    }
   },
   component: AttendancePage,
 });
@@ -197,6 +215,25 @@ function AttendancePage() {
 
   const { data: workers } = useSuspenseQuery(workersQuery(cid));
   const accs = useQuery(accommodationsQuery(cid));
+  const isOperator = role === "operator";
+  const { data: profile } = useQuery(myProfileQuery());
+  const opAccs = useQuery({
+    ...operatorAccommodationsQuery(cid, isOperator ? profile?.id : undefined),
+    enabled: isOperator && !!profile?.id,
+  });
+
+  const availableAccommodations = useMemo(() => {
+    if (!isOperator) return accs.data ?? [];
+    if (opAccs.data) {
+      return filterAccommodationsForRole(
+        accs.data ?? [],
+        role,
+        opAccs.data.map((oa) => oa.accommodation_id),
+      );
+    }
+    return accs.data ?? [];
+  }, [isOperator, role, accs.data, opAccs.data]);
+
   const att = useQuery(attendanceOnQuery(cid, date));
   const history = useQuery(reportsQuery(cid, today));
   const balances = useQuery(balancesQuery(cid));
@@ -205,8 +242,8 @@ function AttendancePage() {
   const navigate = useNavigate({ from: Route.fullPath });
 
   useEffect(() => {
-    if (accs.data && accFilter !== "all") {
-      const exists = accs.data.some((a) => a.id === accFilter);
+    if (availableAccommodations.length > 0 && accFilter !== "all") {
+      const exists = availableAccommodations.some((a) => a.id === accFilter);
       if (!exists) {
         setAccFilter("all");
         try {
@@ -216,7 +253,7 @@ function AttendancePage() {
         }
       }
     }
-  }, [accs.data, accFilter, cid]);
+  }, [availableAccommodations, accFilter, cid]);
 
   const handleAccFilterChange = (val: string) => {
     setAccFilter(val);
@@ -461,7 +498,7 @@ function AttendancePage() {
             className="pl-9"
           />
         </div>
-        {accs.data && accs.data.length > 0 && (
+        {availableAccommodations && availableAccommodations.length > 0 && (
           <div className="w-full sm:w-52">
             <Select value={accFilter} onValueChange={handleAccFilterChange}>
               <SelectTrigger className="w-full">
@@ -469,7 +506,7 @@ function AttendancePage() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">{t("All accommodations")}</SelectItem>
-                {accs.data.map((a) => (
+                {availableAccommodations.map((a) => (
                   <SelectItem key={a.id} value={a.id}>
                     {a.name}
                   </SelectItem>

@@ -18,6 +18,8 @@ import {
   ChevronsUpDown,
   LayoutGrid,
   Table as TableIcon,
+  ChevronDown,
+  SlidersHorizontal,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useMemo, useState } from "react";
@@ -48,6 +50,7 @@ import { BalanceExposureView } from "@/components/reports/BalanceExposureView";
 import { CollectionsDigestView } from "@/components/reports/CollectionsDigestView";
 import { AccommodationRentView } from "@/components/reports/AccommodationRentView";
 import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
@@ -185,6 +188,7 @@ function ReportContent() {
   const accommodationFilter = kind === "rent" || kind === "register" ? search.accommodation : "";
 
   const [workerOpen, setWorkerOpen] = useState(false);
+  const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
 
   // Compute queryTo to include all data for selected month if register book
   const parts = selectedMonth.split("-").map(Number);
@@ -244,6 +248,46 @@ function ReportContent() {
   const isLast30Preset = isRangeKind && from === presets.last30Days.from && to === presets.last30Days.to;
   const isLast7Preset = isRangeKind && from === presets.last7Days.from && to === presets.last7Days.to;
   const isTodayPreset = isRangeKind && from === presets.today.from && to === presets.today.to;
+
+  const dateLabel = useMemo(() => {
+    if (kind === "register") {
+      return selectedMonth === currentMonth
+        ? t("This Month")
+        : selectedMonth === presets.lastMonth.month
+        ? t("Last Month")
+        : selectedMonth;
+    }
+    if (isThisMonthPreset) return t("This Month");
+    if (isLastMonthPreset) return t("Last Month");
+    if (isLast30Preset) return t("Last 30 Days");
+    if (isLast7Preset) return t("Last 7 Days");
+    if (isTodayPreset) return t("Today");
+    if (isRangeKind) return `${formatDate(from)} – ${formatDate(to)}`;
+    return `${t("As of")} ${formatDate(to)}`;
+  }, [
+    kind,
+    selectedMonth,
+    currentMonth,
+    presets,
+    isThisMonthPreset,
+    isLastMonthPreset,
+    isLast30Preset,
+    isLast7Preset,
+    isTodayPreset,
+    isRangeKind,
+    from,
+    to,
+    t,
+  ]);
+
+  const activeFiltersCount = useMemo(() => {
+    let count = 0;
+    if (search.worker) count++;
+    if (status !== "active") count++;
+    if (search.accommodation) count++;
+    if (isOnlyDue) count++;
+    return count;
+  }, [search.worker, status, search.accommodation, isOnlyDue]);
 
   // Filter for only with balance if requested
   const displayRows = useMemo(() => {
@@ -519,7 +563,7 @@ function ReportContent() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl pb-8">
+    <div className="mx-auto max-w-6xl pb-20 sm:pb-8">
       {/* Top Header */}
       <div className="report-controls flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -557,8 +601,31 @@ function ReportContent() {
         </div>
       </div>
 
-      {/* Report Switcher Tabs */}
-      <div className="report-controls mt-4 flex flex-wrap items-center gap-1.5 border-b pb-3">
+      {/* Report Switcher Tabs - Mobile Swipeable Pill Bar */}
+      <div className="report-controls mt-3 flex sm:hidden items-center gap-1.5 overflow-x-auto no-scrollbar scroll-smooth py-1 px-0.5 -mx-1 border-b pb-2.5">
+        {REPORT_CONFIG.map((cfg) => {
+          const isSelected = cfg.value === kind;
+          return (
+            <button
+              key={cfg.value}
+              type="button"
+              onClick={() => update("kind", cfg.value)}
+              className={cn(
+                "flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer",
+                isSelected
+                  ? "bg-primary text-primary-foreground shadow-xs ring-1 ring-primary/40"
+                  : "bg-muted/80 text-muted-foreground hover:bg-muted hover:text-foreground",
+              )}
+            >
+              <cfg.icon className="h-3.5 w-3.5" />
+              <span>{t(cfg.label)}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Report Switcher Tabs - Desktop Wrapped Buttons */}
+      <div className="report-controls mt-4 hidden sm:flex flex-wrap items-center gap-1.5 border-b pb-3">
         {REPORT_CONFIG.map((cfg) => {
           const isSelected = cfg.value === kind;
           return (
@@ -579,8 +646,77 @@ function ReportContent() {
         })}
       </div>
 
-      {/* Executive Summary Metric Cards */}
-      <div className="report-controls mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      {/* Mobile Passbook / Wallet Hero Card */}
+      <Card className="report-controls mt-3 sm:hidden border-primary/20 bg-gradient-to-br from-card via-card to-primary/[0.04] shadow-xs rounded-2xl overflow-hidden">
+        <CardContent className="p-4 space-y-3">
+          {/* Top row: Current Report Kind & View Toggle */}
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <activeConfig.icon className="h-4 w-4" />
+              </div>
+              <span className="font-bold text-xs text-foreground uppercase tracking-wider">{t(activeConfig.label)}</span>
+            </div>
+            {kind !== "register" && (
+              <div className="flex items-center gap-1 rounded-lg border bg-muted/60 p-0.5 text-xs">
+                <button
+                  type="button"
+                  onClick={() => update("view", "cards")}
+                  className={cn(
+                    "px-2 py-0.5 rounded text-[11px] font-medium transition-colors",
+                    !isTableView ? "bg-primary text-primary-foreground shadow-2xs font-semibold" : "text-muted-foreground",
+                  )}
+                >
+                  {t("Infographic")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => update("view", "table")}
+                  className={cn(
+                    "px-2 py-0.5 rounded text-[11px] font-medium transition-colors",
+                    isTableView ? "bg-primary text-primary-foreground shadow-2xs font-semibold" : "text-muted-foreground",
+                  )}
+                >
+                  {t("Table")}
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Hero Main Number */}
+          <div className="py-0.5">
+            <div className="text-[11px] font-medium text-muted-foreground">
+              {t(metrics[0]?.label || "Total")}
+            </div>
+            <div className="text-3xl font-extrabold tracking-tight text-primary">
+              {metrics[0]?.value}
+            </div>
+            {metrics[0]?.sub && (
+              <div className="text-[11px] text-muted-foreground mt-0.5">
+                {metrics[0].sub}
+              </div>
+            )}
+          </div>
+
+          {/* Secondary 3 Metrics Grid in Passbook Style */}
+          {metrics.length > 1 && (
+            <div className="grid grid-cols-3 gap-2 border-t pt-2.5 text-center">
+              {metrics.slice(1, 4).map((m, idx) => (
+                <div key={idx} className="space-y-0.5">
+                  <div className="text-[10px] text-muted-foreground truncate">{t(m.label)}</div>
+                  <div className={cn("text-sm font-bold truncate", m.warning ? "text-amber-600 dark:text-amber-400" : "text-foreground")}>
+                    {m.value}
+                  </div>
+                  {m.sub && <div className="text-[9px] text-muted-foreground/80 truncate">{m.sub}</div>}
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Executive Summary Metric Cards - Desktop Grid */}
+      <div className="report-controls mt-4 hidden sm:grid sm:grid-cols-4 sm:gap-3">
         {metrics.map((m, idx) => (
           <Card key={idx} className={m.highlight ? "border-primary/40 bg-primary/[0.03]" : ""}>
             <CardContent className="p-3.5">
@@ -598,8 +734,505 @@ function ReportContent() {
         ))}
       </div>
 
-      {/* Filters and Controls */}
-      <div className="report-controls mt-4 rounded-xl border bg-card p-4 shadow-xs">
+      {/* Mobile Filter Chips Bar */}
+      <div className="report-controls mt-3 flex sm:hidden items-center gap-1.5 overflow-x-auto no-scrollbar scroll-smooth py-1 px-0.5 -mx-1">
+        {/* Quick Range / Date Chip */}
+        <button
+          type="button"
+          onClick={() => setMobileFilterOpen(true)}
+          className="flex shrink-0 items-center gap-1.5 rounded-full border bg-card px-3 py-1 text-xs font-medium text-foreground shadow-2xs hover:bg-muted/50 cursor-pointer"
+        >
+          <CalendarDays className="h-3 w-3 text-muted-foreground" />
+          <span className="max-w-[120px] truncate">{dateLabel}</span>
+          <ChevronDown className="h-3 w-3 opacity-60" />
+        </button>
+
+        {/* Status Chip */}
+        <button
+          type="button"
+          onClick={() => setMobileFilterOpen(true)}
+          className="flex shrink-0 items-center gap-1.5 rounded-full border bg-card px-2.5 py-1 text-xs font-medium text-foreground shadow-2xs hover:bg-muted/50 cursor-pointer"
+        >
+          <span className="text-muted-foreground">{t("Status")}:</span>
+          <span className="capitalize">{t(status)}</span>
+          <ChevronDown className="h-3 w-3 opacity-60" />
+        </button>
+
+        {/* Accommodation Chip (if rent or register) */}
+        {(kind === "rent" || kind === "register") && accommodations.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setMobileFilterOpen(true)}
+            className="flex shrink-0 items-center gap-1.5 rounded-full border bg-card px-2.5 py-1 text-xs font-medium text-foreground shadow-2xs hover:bg-muted/50 cursor-pointer"
+          >
+            <Home className="h-3 w-3 text-muted-foreground" />
+            <span className="max-w-[100px] truncate">
+              {search.accommodation === "none"
+                ? t("No acc")
+                : search.accommodation
+                ? (accMap.get(search.accommodation) ?? t("Acc"))
+                : t("All acc")}
+            </span>
+            <ChevronDown className="h-3 w-3 opacity-60" />
+          </button>
+        )}
+
+        {/* Worker Chip */}
+        <button
+          type="button"
+          onClick={() => setMobileFilterOpen(true)}
+          className="flex shrink-0 items-center gap-1.5 rounded-full border bg-card px-2.5 py-1 text-xs font-medium text-foreground shadow-2xs hover:bg-muted/50 cursor-pointer"
+        >
+          <span className="max-w-[110px] truncate">
+            {selectedWorker ? selectedWorker.full_name : t("All workers")}
+          </span>
+          <ChevronDown className="h-3 w-3 opacity-60" />
+        </button>
+
+        {/* Quick Due Only Toggle Chip */}
+        {(kind === "outstanding" || kind === "advances" || kind === "rent") && (
+          <button
+            type="button"
+            onClick={() => update("only_due", isOnlyDue ? "" : "1")}
+            className={cn(
+              "flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium shadow-2xs transition-colors cursor-pointer",
+              isOnlyDue
+                ? "border-primary bg-primary/10 text-primary font-semibold"
+                : "border-border bg-card text-muted-foreground hover:bg-muted/50",
+            )}
+          >
+            <span>{t("Due only")}</span>
+            {isOnlyDue && <Check className="h-3 w-3" />}
+          </button>
+        )}
+
+        {/* Open All Filters Sheet Button */}
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="h-7 shrink-0 rounded-full text-xs px-2.5 gap-1 font-medium cursor-pointer"
+          onClick={() => setMobileFilterOpen(true)}
+        >
+          <SlidersHorizontal className="h-3 w-3" />
+          <span>{t("Filters")}</span>
+          {activeFiltersCount > 0 && (
+            <Badge variant="default" className="h-4 min-w-[16px] px-1 text-[9px] rounded-full">
+              {activeFiltersCount}
+            </Badge>
+          )}
+        </Button>
+      </div>
+
+      {/* Mobile Filter Bottom Sheet */}
+      <Sheet open={mobileFilterOpen} onOpenChange={setMobileFilterOpen}>
+        <SheetContent side="bottom" className="max-h-[85vh] overflow-y-auto rounded-t-2xl px-4 py-5 space-y-4">
+          <SheetHeader className="text-left pb-1">
+            <div className="flex items-center justify-between">
+              <SheetTitle className="text-lg font-bold">{t("Report Filters")}</SheetTitle>
+              {activeFiltersCount > 0 && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 text-xs text-muted-foreground hover:text-foreground"
+                  onClick={() => {
+                    void navigate({
+                      search: (prev) => ({
+                        ...prev,
+                        worker: "",
+                        status: "active",
+                        accommodation: "",
+                        only_due: "",
+                      }),
+                      replace: true,
+                    });
+                  }}
+                >
+                  {t("Reset filters")}
+                </Button>
+              )}
+            </div>
+          </SheetHeader>
+
+          {/* Quick Date Presets */}
+          <div className="space-y-1.5">
+            <Label className="text-xs font-semibold text-muted-foreground">{t("Quick ranges")}</Label>
+            <div className="flex flex-wrap gap-1.5">
+              {isRangeKind ? (
+                <>
+                  <Button
+                    type="button"
+                    variant={isThisMonthPreset ? "default" : "outline"}
+                    size="sm"
+                    className="h-7 text-xs px-2.5"
+                    onClick={() => {
+                      void navigate({
+                        search: (prev) => ({
+                          ...prev,
+                          from: presets.thisMonth.from,
+                          to: presets.thisMonth.to,
+                          month: presets.thisMonth.month,
+                        }),
+                        replace: true,
+                      });
+                    }}
+                  >
+                    {t("This Month")}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant={isLastMonthPreset ? "default" : "outline"}
+                    size="sm"
+                    className="h-7 text-xs px-2.5"
+                    onClick={() => {
+                      void navigate({
+                        search: (prev) => ({
+                          ...prev,
+                          from: presets.lastMonth.from,
+                          to: presets.lastMonth.to,
+                          month: presets.lastMonth.month,
+                        }),
+                        replace: true,
+                      });
+                    }}
+                  >
+                    {t("Last Month")}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant={isLast30Preset ? "default" : "outline"}
+                    size="sm"
+                    className="h-7 text-xs px-2.5"
+                    onClick={() => {
+                      void navigate({
+                        search: (prev) => ({ ...prev, from: presets.last30Days.from, to: presets.last30Days.to }),
+                        replace: true,
+                      });
+                    }}
+                  >
+                    {t("Last 30 Days")}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant={isLast7Preset ? "default" : "outline"}
+                    size="sm"
+                    className="h-7 text-xs px-2.5"
+                    onClick={() => {
+                      void navigate({
+                        search: (prev) => ({ ...prev, from: presets.last7Days.from, to: presets.last7Days.to }),
+                        replace: true,
+                      });
+                    }}
+                  >
+                    {t("Last 7 Days")}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant={isTodayPreset ? "default" : "outline"}
+                    size="sm"
+                    className="h-7 text-xs px-2.5"
+                    onClick={() => {
+                      void navigate({
+                        search: (prev) => ({
+                          ...prev,
+                          from: presets.today.from,
+                          to: presets.today.to,
+                          month: presets.thisMonth.month,
+                        }),
+                        replace: true,
+                      });
+                    }}
+                  >
+                    {t("Today")}
+                  </Button>
+                </>
+              ) : kind === "register" ? (
+                <>
+                  <Button
+                    type="button"
+                    variant={isThisMonthPreset ? "default" : "outline"}
+                    size="sm"
+                    className="h-7 text-xs px-2.5"
+                    onClick={() => {
+                      void navigate({
+                        search: (prev) => ({
+                          ...prev,
+                          month: presets.thisMonth.month,
+                          from: presets.thisMonth.from,
+                          to: presets.thisMonth.to,
+                        }),
+                        replace: true,
+                      });
+                    }}
+                  >
+                    {t("This Month")}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant={isLastMonthPreset ? "default" : "outline"}
+                    size="sm"
+                    className="h-7 text-xs px-2.5"
+                    onClick={() => {
+                      void navigate({
+                        search: (prev) => ({
+                          ...prev,
+                          month: presets.lastMonth.month,
+                          from: presets.lastMonth.from,
+                          to: presets.lastMonth.to,
+                        }),
+                        replace: true,
+                      });
+                    }}
+                  >
+                    {t("Last Month")}
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Button
+                    type="button"
+                    variant={isThisMonthPreset ? "default" : "outline"}
+                    size="sm"
+                    className="h-7 text-xs px-2.5"
+                    onClick={() => {
+                      void navigate({
+                        search: (prev) => ({
+                          ...prev,
+                          to: presets.today.to,
+                          from: presets.thisMonth.from,
+                          month: presets.thisMonth.month,
+                        }),
+                        replace: true,
+                      });
+                    }}
+                  >
+                    {t("Today")}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant={isLastMonthPreset ? "default" : "outline"}
+                    size="sm"
+                    className="h-7 text-xs px-2.5"
+                    onClick={() => {
+                      void navigate({
+                        search: (prev) => ({
+                          ...prev,
+                          to: presets.endOfLastMonth.to,
+                          from: presets.endOfLastMonth.from,
+                          month: presets.endOfLastMonth.month,
+                        }),
+                        replace: true,
+                      });
+                    }}
+                  >
+                    {t("End of Last Month")}
+                  </Button>
+                </>
+              )}
+            </div>
+          </div>
+
+          {/* Date Range Inputs */}
+          <div className="space-y-2">
+            <Label className="text-xs font-semibold text-muted-foreground">{t("Custom dates")}</Label>
+            {kind === "register" ? (
+              <div>
+                <Label htmlFor="report-month-mobile" className="text-xs text-muted-foreground">{t("Month")}</Label>
+                <input
+                  id="report-month-mobile"
+                  type="month"
+                  value={selectedMonth}
+                  onChange={(e) => e.target.value && update("month", e.target.value)}
+                  className="mt-1 flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-2xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                />
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-2">
+                {isRangeKind && (
+                  <div>
+                    <Label htmlFor="report-from-mobile" className="text-xs text-muted-foreground">{t("From")}</Label>
+                    <DateInput
+                      id="report-from-mobile"
+                      value={from}
+                      max={to}
+                      onChange={(v) => update("from", v)}
+                    />
+                  </div>
+                )}
+                <div className={cn(!isRangeKind && "col-span-2")}>
+                  <Label htmlFor="report-to-mobile" className="text-xs text-muted-foreground">{t(isRangeKind ? "To" : "As of")}</Label>
+                  <DateInput id="report-to-mobile" value={to} max={today} onChange={(v) => update("to", v)} />
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Status Segmented Control */}
+          <div className="space-y-1.5">
+            <Label className="text-xs font-semibold text-muted-foreground">{t("Worker Status")}</Label>
+            <div className="flex rounded-lg border bg-muted/60 p-1">
+              {["active", "inactive", "all"].map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => update("status", s)}
+                  className={cn(
+                    "flex-1 py-1.5 text-xs font-semibold rounded capitalize transition-all cursor-pointer",
+                    status === s ? "bg-background text-foreground shadow-xs" : "text-muted-foreground",
+                  )}
+                >
+                  {t(s)}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Accommodation Select */}
+          {(kind === "rent" || kind === "register") && accommodations.length > 0 && (
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-muted-foreground">{t("Accommodation")}</Label>
+              <Select
+                value={search.accommodation || "all"}
+                onValueChange={(v) => update("accommodation", v === "all" ? "" : v)}
+              >
+                <SelectTrigger aria-label={t("Accommodation")}>
+                  <SelectValue placeholder={t("All accommodations")} />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">{t("All accommodations")}</SelectItem>
+                  <SelectItem value="none">{t("No accommodation")}</SelectItem>
+                  {accommodations.map((a) => (
+                    <SelectItem key={a.id} value={a.id}>
+                      <span className="capitalize">{a.name}</span>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+
+          {/* Worker Select */}
+          <div className="space-y-1.5">
+            <Label className="text-xs font-semibold text-muted-foreground">{t("Worker")}</Label>
+            <Popover open={workerOpen} onOpenChange={setWorkerOpen}>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="outline"
+                  role="combobox"
+                  aria-expanded={workerOpen}
+                  aria-label={t("Worker")}
+                  className="flex h-9 w-full items-center justify-between font-normal px-3 shadow-xs hover:bg-background"
+                >
+                  <span className="truncate">
+                    {selectedWorker ? (
+                      <>
+                        <span className="capitalize font-medium">{selectedWorker.full_name}</span>{" "}
+                        <span className="text-muted-foreground">· {selectedWorker.worker_code}</span>
+                      </>
+                    ) : (
+                      t("All workers")
+                    )}
+                  </span>
+                  <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-[var(--radix-popover-trigger-width)] min-w-[240px] p-0" align="start">
+                <Command
+                  filter={(val, s, kw) => {
+                    const q = s.trim().toLowerCase();
+                    if (!q) return 1;
+                    const text = (kw ? kw.join(" ") : val).toLowerCase();
+                    return text.includes(q) ? 1 : 0;
+                  }}
+                >
+                  <CommandInput placeholder={t("Search worker...")} />
+                  <CommandList>
+                    <CommandEmpty>{t("No worker found.")}</CommandEmpty>
+                    <CommandGroup>
+                      <CommandItem
+                        value="all"
+                        keywords={["all", "workers", "all workers", t("All workers")]}
+                        onSelect={() => {
+                          update("worker", "");
+                          setWorkerOpen(false);
+                        }}
+                      >
+                        <Check
+                          className={cn(
+                            "mr-2 h-4 w-4 shrink-0",
+                            !search.worker ? "opacity-100" : "opacity-0",
+                          )}
+                        />
+                        <span>{t("All workers")}</span>
+                      </CommandItem>
+                      {filteredWorkersForSelect.map((w) => {
+                        const isSelected = search.worker === w.id;
+                        return (
+                          <CommandItem
+                            key={w.id}
+                            value={w.id}
+                            keywords={[w.worker_code, w.full_name, w.status]}
+                            onSelect={() => {
+                              void navigate({
+                                search: (prev) => ({
+                                  ...prev,
+                                  worker: w.id,
+                                  ...(prev.status && prev.status !== "all" && prev.status !== w.status ? { status: "all" } : {}),
+                                }),
+                                replace: true,
+                              });
+                              setWorkerOpen(false);
+                            }}
+                          >
+                            <Check
+                              className={cn(
+                                "mr-2 h-4 w-4 shrink-0",
+                                isSelected ? "opacity-100" : "opacity-0",
+                              )}
+                            />
+                            <span className="capitalize font-medium">{w.full_name}</span>
+                            <span className="text-muted-foreground ml-1">· {w.worker_code}</span>
+                            {w.status === "inactive" && (
+                              <span className="ml-auto text-[10px] uppercase tracking-wide text-muted-foreground">
+                                {t("inactive")}
+                              </span>
+                            )}
+                          </CommandItem>
+                        );
+                      })}
+                    </CommandGroup>
+                  </CommandList>
+                </Command>
+              </PopoverContent>
+            </Popover>
+          </div>
+
+          {/* Due Only Checkbox */}
+          {(kind === "outstanding" || kind === "advances" || kind === "rent") && (
+            <div className="flex items-center gap-2 border-t pt-3">
+              <Checkbox
+                id="only-due-mobile"
+                checked={isOnlyDue}
+                onCheckedChange={(checked) => update("only_due", checked ? "1" : "")}
+              />
+              <Label htmlFor="only-due-mobile" className="text-xs cursor-pointer text-foreground/90 font-medium">
+                {t("Only with balance (> ₹0)")}
+              </Label>
+            </div>
+          )}
+
+          <Button
+            type="button"
+            className="w-full mt-3 font-semibold cursor-pointer"
+            onClick={() => setMobileFilterOpen(false)}
+          >
+            {t("Apply & Close")}
+          </Button>
+        </SheetContent>
+      </Sheet>
+
+      {/* Filters and Controls - Desktop Panel */}
+      <div className="report-controls mt-4 hidden sm:block rounded-xl border bg-card p-4 shadow-xs">
         {/* Quick Date Presets */}
         <div className="mb-3 flex flex-wrap items-center gap-1.5 border-b pb-3 text-xs">
           <span className="font-medium text-muted-foreground mr-1">{t("Quick ranges")}:</span>
@@ -973,7 +1606,7 @@ function ReportContent() {
             </div>
             <div className="flex flex-wrap items-center gap-3">
               {kind !== "register" && (
-                <div className="flex items-center gap-1 rounded-lg border bg-muted/60 p-1">
+                <div className="hidden sm:flex items-center gap-1 rounded-lg border bg-muted/60 p-1">
                   <Button
                     type="button"
                     size="sm"
@@ -1192,6 +1825,54 @@ function ReportContent() {
           )}
         </section>
       )}
+      {/* Mobile Sticky Bottom Floating Action Bar */}
+      <div className="fixed bottom-3 inset-x-3 z-40 sm:hidden flex items-center justify-between gap-2 rounded-2xl border bg-background/95 p-2 shadow-xl backdrop-blur-md">
+        <div className="px-2">
+          <div className="text-[10px] text-muted-foreground uppercase font-semibold">
+            {t(kind === "register" ? "Commission" : kind === "attendance" ? "Worked" : "Total")}
+          </div>
+          <div className="text-sm font-bold text-primary truncate max-w-[140px]">
+            {kind === "register" && registerResult
+              ? formatINR(registerResult.totalEarnedPaise)
+              : kind === "attendance"
+              ? `${columnSums.worked ?? 0} shifts`
+              : formatINR(
+                  kind === "outstanding"
+                    ? columnSums.due ?? 0
+                    : kind === "advances"
+                    ? columnSums.balance ?? 0
+                    : kind === "collections"
+                    ? columnSums.collected ?? 0
+                    : kind === "rent"
+                    ? columnSums.due ?? 0
+                    : columnSums.earned ?? 0,
+                )}
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-8 px-2.5 text-xs font-semibold gap-1 cursor-pointer"
+            disabled={kind === "register" ? !registerResult?.workers.length : (!valid || rangeTooLong || !displayRows.length)}
+            onClick={download}
+          >
+            <Download className="h-3.5 w-3.5" />
+            <span>{t("Excel")}</span>
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-8 px-2.5 text-xs font-semibold gap-1 cursor-pointer"
+            disabled={kind === "register" ? !registerResult?.workers.length : (!valid || rangeTooLong)}
+            onClick={() => window.print()}
+          >
+            <Printer className="h-3.5 w-3.5" />
+            <span>{t("Print")}</span>
+          </Button>
+        </div>
+      </div>
     </div>
   );
 }

@@ -1,10 +1,30 @@
 import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
+import type { AppRole } from "./company";
 import { capitalizeWords } from "./utils";
 
 export type Accommodation = Database["public"]["Tables"]["accommodations"]["Row"];
 export type OperatorAccommodation = Database["public"]["Tables"]["operator_accommodations"]["Row"];
+
+/**
+ * Filters accommodations based on user role and allocated accommodation IDs.
+ * For operators, returns only accommodations allocated to them.
+ * For other roles (owner, manager, accountant), returns all accommodations.
+ */
+export function filterAccommodationsForRole(
+  accommodations: Accommodation[],
+  role: AppRole,
+  allocatedAccommodationIds?: string[] | Set<string> | null,
+): Accommodation[] {
+  if (role !== "operator") return accommodations;
+  if (!allocatedAccommodationIds) return [];
+  const set =
+    allocatedAccommodationIds instanceof Set
+      ? allocatedAccommodationIds
+      : new Set(allocatedAccommodationIds);
+  return accommodations.filter((a) => set.has(a.id));
+}
 
 export const accommodationsQuery = (companyId: string) =>
   queryOptions({

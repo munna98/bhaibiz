@@ -17,6 +17,7 @@ import {
   SheetDescription,
 } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
+import { WorkerAvatar } from "@/components/workers/WorkerFields";
 import {
   Home,
   Users,
@@ -216,21 +217,28 @@ export function AccommodationRentView({
                       key={tInfo.worker.id}
                       className="flex items-center justify-between p-2.5 transition-colors hover:bg-muted/40"
                     >
-                      <div>
-                        <div className="flex items-center gap-1.5">
-                          <Link
-                            to="/app/workers/$workerId"
-                            params={{ workerId: tInfo.worker.id }}
-                            className="font-semibold text-primary hover:underline"
-                          >
-                            {tInfo.worker.full_name}
-                          </Link>
-                          <span className="font-mono text-[10px] text-muted-foreground">
-                            · {tInfo.worker.worker_code}
-                          </span>
-                        </div>
-                        <div className="text-[11px] text-muted-foreground mt-0.5">
-                          {t("Rate")}: {formatINR(tInfo.monthlyRentPaise)}/mo · {t("Paid")}: {formatINR(tInfo.collectedPaise)}
+                      <div className="flex items-center gap-2.5">
+                        <WorkerAvatar
+                          name={tInfo.worker.full_name}
+                          size="sm"
+                          className="h-8 w-8 text-xs shrink-0"
+                        />
+                        <div>
+                          <div className="flex items-center gap-1.5">
+                            <Link
+                              to="/app/workers/$workerId"
+                              params={{ workerId: tInfo.worker.id }}
+                              className="font-semibold text-primary hover:underline"
+                            >
+                              {tInfo.worker.full_name}
+                            </Link>
+                            <span className="font-mono text-[10px] text-muted-foreground">
+                              · {tInfo.worker.worker_code}
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-muted-foreground mt-0.5">
+                            {t("Rate")}: {formatINR(tInfo.monthlyRentPaise)}/mo · {t("Paid")}: {formatINR(tInfo.collectedPaise)}
+                          </div>
                         </div>
                       </div>
 

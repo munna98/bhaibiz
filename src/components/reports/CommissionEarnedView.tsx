@@ -16,6 +16,7 @@ import {
   SheetDescription,
 } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
+import { WorkerAvatar } from "@/components/workers/WorkerFields";
 import {
   TrendingUp,
   Award,
@@ -318,6 +319,12 @@ export function CommissionEarnedView({
                     >
                       #{r.rank}
                     </div>
+
+                    <WorkerAvatar
+                      name={r.worker.full_name}
+                      size="sm"
+                      className="h-8 w-8 text-xs shrink-0"
+                    />
 
                     <div>
                       <div className="flex items-center gap-1.5 flex-wrap">

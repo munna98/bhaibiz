@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useT } from "@/lib/i18n";
 import { useQuery } from "@tanstack/react-query";
 import { Input } from "@/components/ui/input";
@@ -12,7 +12,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { INDIAN_STATES, WORKER_CATEGORIES, formatINR, normalizeMobile, todayISO, type Worker } from "@/lib/workers";
-import { accommodationsQuery, type Accommodation } from "@/lib/accommodations";
+import { accommodationsQuery, filterAccommodationsForRole, type Accommodation } from "@/lib/accommodations";
+import type { AppRole } from "@/lib/company";
 import { cn, capitalizeWords } from "@/lib/utils";
 import { DateInput } from "@/components/ui/date-input";
 
@@ -94,12 +95,16 @@ export function WorkerPersonalFields({
   onChange,
   errors,
   companyId,
+  role,
+  allocatedAccommodationIds,
   onAccommodationChange,
 }: {
   value: PersonalForm;
   onChange: (v: PersonalForm) => void;
   errors: PersonalErrors;
   companyId?: string;
+  role?: AppRole;
+  allocatedAccommodationIds?: string[] | Set<string> | null;
   onAccommodationChange?: (accommodation: Accommodation | null) => void;
 }) {
   const t = useT();
@@ -107,7 +112,11 @@ export function WorkerPersonalFields({
     ...(companyId ? accommodationsQuery(companyId) : { queryKey: ["accommodations", ""], queryFn: () => [] }),
     enabled: !!companyId,
   });
-  const accommodations = accQuery.data ?? [];
+  const accommodations = useMemo(() => {
+    const raw = accQuery.data ?? [];
+    if (!role) return raw;
+    return filterAccommodationsForRole(raw, role, allocatedAccommodationIds);
+  }, [accQuery.data, role, allocatedAccommodationIds]);
 
   const set = (k: keyof PersonalForm) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const val = (k === "full_name" || k === "emergency_name")

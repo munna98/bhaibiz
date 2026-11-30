@@ -4,6 +4,7 @@ import { canRecordPayment, canHandleMoney } from "@/lib/money";
 import { canManageWorkers } from "@/lib/workers";
 import { capitalizeWords } from "@/lib/utils";
 import type { AppRole } from "@/lib/company";
+import { filterAccommodationsForRole, type Accommodation } from "@/lib/accommodations";
 
 describe("Accommodations & Operator Scoping", () => {
   it("includes accommodation_id in emptyPersonal", () => {
@@ -144,5 +145,121 @@ describe("Accommodations & Operator Scoping", () => {
     expect(unassignedWorkers.map((w) => w.id)).toEqual(["w4"]);
     expect(filterWorkers("none", "active").map((w) => w.id)).toEqual(["w4"]);
     expect(filterWorkers("none", "inactive")).toHaveLength(0);
+  });
+
+  describe("operator accommodation selection scoping", () => {
+    const allAccommodations: Accommodation[] = [
+      {
+        id: "acc-camp-a",
+        company_id: "comp-1",
+        name: "North Camp (Block A)",
+        address: "Site 1",
+        monthly_rent_paise: 150000,
+        created_at: "2026-01-01T00:00:00Z",
+        updated_at: "2026-01-01T00:00:00Z",
+      },
+      {
+        id: "acc-camp-b",
+        company_id: "comp-1",
+        name: "South Camp (Block B)",
+        address: "Site 2",
+        monthly_rent_paise: 200000,
+        created_at: "2026-01-01T00:00:00Z",
+        updated_at: "2026-01-01T00:00:00Z",
+      },
+      {
+        id: "acc-hostel-c",
+        company_id: "comp-1",
+        name: "Central Hostel",
+        address: "City Center",
+        monthly_rent_paise: 250000,
+        created_at: "2026-01-01T00:00:00Z",
+        updated_at: "2026-01-01T00:00:00Z",
+      },
+    ];
+
+    it("lists only allocated accommodations when an operator has to select accommodation", () => {
+      // Operator allocated to Camp A only
+      const operatorAccs = filterAccommodationsForRole(
+        allAccommodations,
+        "operator",
+        ["acc-camp-a"],
+      );
+      expect(operatorAccs).toHaveLength(1);
+      expect(operatorAccs.map((a) => a.id)).toEqual(["acc-camp-a"]);
+      expect(operatorAccs[0].name).toBe("North Camp (Block A)");
+    });
+
+    it("lists all allocated accommodations when an operator is assigned multiple accommodations", () => {
+      // Operator allocated to Camp A and Hostel C
+      const operatorAccs = filterAccommodationsForRole(
+        allAccommodations,
+        "operator",
+        ["acc-camp-a", "acc-hostel-c"],
+      );
+      expect(operatorAccs).toHaveLength(2);
+      expect(operatorAccs.map((a) => a.id)).toEqual(["acc-camp-a", "acc-hostel-c"]);
+      expect(operatorAccs.map((a) => a.id)).not.toContain("acc-camp-b");
+    });
+
+    it("accepts a Set of allocated accommodation ids for operators", () => {
+      const allocatedSet = new Set(["acc-camp-b"]);
+      const operatorAccs = filterAccommodationsForRole(
+        allAccommodations,
+        "operator",
+        allocatedSet,
+      );
+      expect(operatorAccs).toHaveLength(1);
+      expect(operatorAccs[0].id).toBe("acc-camp-b");
+    });
+
+    it("returns an empty list when an operator has no accommodations allocated", () => {
+      expect(filterAccommodationsForRole(allAccommodations, "operator", [])).toEqual([]);
+      expect(filterAccommodationsForRole(allAccommodations, "operator", null)).toEqual([]);
+      expect(filterAccommodationsForRole(allAccommodations, "operator", undefined)).toEqual([]);
+    });
+
+    it("lists all accommodations for owners, managers, and accountants regardless of allocations", () => {
+      // Manager sees all accommodations
+      expect(filterAccommodationsForRole(allAccommodations, "manager", ["acc-camp-a"])).toEqual(allAccommodations);
+      expect(filterAccommodationsForRole(allAccommodations, "manager", [])).toEqual(allAccommodations);
+
+      // Owner sees all accommodations
+      expect(filterAccommodationsForRole(allAccommodations, "owner", ["acc-camp-a"])).toEqual(allAccommodations);
+
+      // Accountant sees all accommodations
+      expect(filterAccommodationsForRole(allAccommodations, "accountant", [])).toEqual(allAccommodations);
+    });
+
+    it("resets filter to 'all' if selected accommodation is not allocated to the operator", () => {
+      const operatorAllocated = filterAccommodationsForRole(
+        allAccommodations,
+        "operator",
+        ["acc-camp-a"],
+      );
+
+      // An unallocated accommodation ID (e.g. from past session or URL)
+      const currentSelection = "acc-camp-b";
+      const exists = operatorAllocated.some((a) => a.id === currentSelection);
+      expect(exists).toBe(false);
+
+      const resolvedSelection = exists ? currentSelection : "all";
+      expect(resolvedSelection).toBe("all");
+    });
+
+    it("preserves selection when selected accommodation is allocated to the operator", () => {
+      const operatorAllocated = filterAccommodationsForRole(
+        allAccommodations,
+        "operator",
+        ["acc-camp-a", "acc-camp-b"],
+      );
+
+      const currentSelection = "acc-camp-a";
+      const exists = operatorAllocated.some((a) => a.id === currentSelection);
+      expect(exists).toBe(true);
+
+      const resolvedSelection = exists ? currentSelection : "all";
+      expect(resolvedSelection).toBe("acc-camp-a");
+    });
   });
 });

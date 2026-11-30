@@ -16,6 +16,7 @@ import {
   SheetDescription,
 } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
+import { WorkerAvatar } from "@/components/workers/WorkerFields";
 import {
   Flame,
   AlertTriangle,
@@ -371,22 +372,36 @@ export function AttendanceStreakView({
               <div className="p-3 sm:p-4">
                 {/* Worker Top Details */}
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5">
-                  <div className="flex items-center gap-2">
-                    <Link
-                      to="/app/workers/$workerId"
-                      params={{ workerId: r.worker.id }}
-                      className="font-bold text-sm sm:text-base text-primary hover:underline"
-                    >
-                      {r.worker.full_name}
-                    </Link>
-                    <Badge variant="outline" className="font-mono text-[11px]">
-                      {r.worker.worker_code}
-                    </Badge>
-                    {accName && (
-                      <Badge variant="secondary" className="text-[10px]">
-                        {accName}
-                      </Badge>
-                    )}
+                  <div className="flex items-center gap-2.5">
+                    <WorkerAvatar
+                      name={r.worker.full_name}
+                      size="sm"
+                      className="h-8 w-8 text-xs shrink-0"
+                    />
+                    <div>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <Link
+                          to="/app/workers/$workerId"
+                          params={{ workerId: r.worker.id }}
+                          className="font-bold text-sm sm:text-base text-primary hover:underline"
+                        >
+                          {r.worker.full_name}
+                        </Link>
+                        <Badge variant="outline" className="font-mono text-[10px]">
+                          {r.worker.worker_code}
+                        </Badge>
+                        {accName && (
+                          <Badge variant="secondary" className="text-[10px]">
+                            {accName}
+                          </Badge>
+                        )}
+                        {r.worker.status === "inactive" && (
+                          <Badge variant="destructive" className="text-[9px] uppercase">
+                            {t("inactive")}
+                          </Badge>
+                        )}
+                      </div>
+                    </div>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-1.5 text-xs">

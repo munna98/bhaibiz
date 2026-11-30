@@ -16,6 +16,7 @@ import {
   SheetDescription,
 } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
+import { WorkerAvatar } from "@/components/workers/WorkerFields";
 import {
   ReceiptText,
   Banknote,
@@ -248,26 +249,33 @@ export function CollectionsDigestView({
             >
               <CardContent className="p-4 space-y-3">
                 <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <Link
-                        to="/app/workers/$workerId"
-                        params={{ workerId: g.worker.id }}
-                        className="font-bold text-sm sm:text-base text-primary hover:underline"
-                      >
-                        {g.worker.full_name}
-                      </Link>
-                      <Badge variant="outline" className="font-mono text-[10px]">
-                        {g.worker.worker_code}
-                      </Badge>
-                      {accName && (
-                        <Badge variant="secondary" className="text-[10px]">
-                          {accName}
+                  <div className="flex items-start gap-2.5">
+                    <WorkerAvatar
+                      name={g.worker.full_name}
+                      size="sm"
+                      className="h-8 w-8 text-xs shrink-0 mt-0.5"
+                    />
+                    <div>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <Link
+                          to="/app/workers/$workerId"
+                          params={{ workerId: g.worker.id }}
+                          className="font-bold text-sm sm:text-base text-primary hover:underline"
+                        >
+                          {g.worker.full_name}
+                        </Link>
+                        <Badge variant="outline" className="font-mono text-[10px]">
+                          {g.worker.worker_code}
                         </Badge>
-                      )}
-                    </div>
-                    <div className="text-xs text-muted-foreground mt-0.5">
-                      {g.receipts.length} {t("receipts recorded")}
+                        {accName && (
+                          <Badge variant="secondary" className="text-[10px]">
+                            {accName}
+                          </Badge>
+                        )}
+                      </div>
+                      <div className="text-xs text-muted-foreground mt-0.5">
+                        {g.receipts.length} {t("receipts recorded")}
+                      </div>
                     </div>
                   </div>
 
