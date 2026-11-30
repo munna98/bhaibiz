@@ -1,6 +1,7 @@
 import { render, screen, fireEvent } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { AttendanceStreakView } from "@/components/reports/AttendanceStreakView";
+import { CommissionEarnedView } from "@/components/reports/CommissionEarnedView";
 import { BalanceExposureView } from "@/components/reports/BalanceExposureView";
 import { CollectionsDigestView } from "@/components/reports/CollectionsDigestView";
 import { AccommodationRentView } from "@/components/reports/AccommodationRentView";
@@ -205,5 +206,36 @@ describe("Infographic Report Components", () => {
     expect(screen.getByText("1 tenants")).toBeInTheDocument();
     expect(screen.getByText("75%")).toBeInTheDocument(); // ₹1,500 / ₹2,000 = 75%
     expect(screen.getByText(/Due: ₹500/)).toBeInTheDocument();
+  });
+
+  it("CommissionEarnedView renders production cards with rankings, averages per shift, and entries drawer", () => {
+    render(
+      <CommissionEarnedView
+        data={mockReportData}
+        from="2026-11-01"
+        to="2026-11-04"
+        status="all"
+        accMap={accMap}
+      />,
+    );
+
+    // Summary Analytics
+    expect(screen.getByText("Total Commission")).toBeInTheDocument();
+    expect(screen.getByText("Total Shifts")).toBeInTheDocument();
+    expect(screen.getByText("Active Earners")).toBeInTheDocument();
+
+    // Worker cards
+    expect(screen.getByText("Ramesh Kumar")).toBeInTheDocument();
+    expect(screen.getByText("Suresh Patel")).toBeInTheDocument();
+
+    // Rank badges
+    expect(screen.getByText("#1")).toBeInTheDocument();
+    expect(screen.getByText("#2")).toBeInTheDocument();
+
+    // Inspection entries drawer
+    const inspectBtns = screen.getAllByText("Inspect entries");
+    fireEvent.click(inspectBtns[0]!);
+
+    expect(screen.getByText("Shift Commission Entries")).toBeInTheDocument();
   });
 });

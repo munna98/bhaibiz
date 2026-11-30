@@ -43,6 +43,7 @@ import { useT } from "@/lib/i18n";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { RegisterReportView } from "@/components/reports/RegisterReportView";
 import { AttendanceStreakView } from "@/components/reports/AttendanceStreakView";
+import { CommissionEarnedView } from "@/components/reports/CommissionEarnedView";
 import { BalanceExposureView } from "@/components/reports/BalanceExposureView";
 import { CollectionsDigestView } from "@/components/reports/CollectionsDigestView";
 import { AccommodationRentView } from "@/components/reports/AccommodationRentView";
@@ -1031,8 +1032,18 @@ function ReportContent() {
               accMap={accMap}
             />
           ) : !isTableView ? (
-            kind === "attendance" || kind === "earned" ? (
+            kind === "attendance" ? (
               <AttendanceStreakView
+                data={data}
+                from={from}
+                to={to}
+                status={status}
+                workerId={search.worker}
+                accommodationId={search.accommodation}
+                accMap={accMap}
+              />
+            ) : kind === "earned" ? (
+              <CommissionEarnedView
                 data={data}
                 from={from}
                 to={to}
