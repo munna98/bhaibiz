@@ -20,6 +20,8 @@ import {
   Table as TableIcon,
   ChevronDown,
   SlidersHorizontal,
+  Search,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useMemo, useState } from "react";
@@ -37,6 +39,7 @@ import {
   type ReportKind,
 } from "@/lib/report-data";
 import { formatINR, todayISO } from "@/lib/workers";
+import { WorkerAvatar } from "@/components/workers/WorkerFields";
 import { formatDate } from "@/lib/dates";
 import { validMoneyDate } from "@/lib/money";
 import { cn } from "@/lib/utils";
@@ -188,6 +191,8 @@ function ReportContent() {
   const accommodationFilter = kind === "rent" || kind === "register" ? search.accommodation : "";
 
   const [workerOpen, setWorkerOpen] = useState(false);
+  const [workerSheetOpen, setWorkerSheetOpen] = useState(false);
+  const [workerSearchQuery, setWorkerSearchQuery] = useState("");
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
 
   // Compute queryTo to include all data for selected month if register book
@@ -227,6 +232,34 @@ function ReportContent() {
         a.worker_code.localeCompare(b.worker_code),
     );
   }, [data.workers, search.accommodation, kind]);
+
+  const searchedWorkers = useMemo(() => {
+    const q = workerSearchQuery.trim().toLowerCase();
+    if (!q) return filteredWorkersForSelect;
+    return filteredWorkersForSelect.filter((w) => {
+      const matchName = w.full_name.toLowerCase().includes(q);
+      const matchCode = w.worker_code.toLowerCase().includes(q);
+      const acc = w.accommodation_id ? accMap.get(w.accommodation_id)?.toLowerCase() : "";
+      const matchAcc = acc ? acc.includes(q) : false;
+      return matchName || matchCode || matchAcc;
+    });
+  }, [filteredWorkersForSelect, workerSearchQuery, accMap]);
+
+  const selectWorker = (workerId: string) => {
+    const selected = workerId ? data.workers.find((w) => w.id === workerId) : null;
+    void navigate({
+      search: (prev) => ({
+        ...prev,
+        worker: workerId,
+        ...(selected?.status && prev.status && prev.status !== "all" && prev.status !== selected.status
+          ? { status: "all" }
+          : {}),
+      }),
+      replace: true,
+    });
+    setWorkerOpen(false);
+    setWorkerSheetOpen(false);
+  };
 
   const update = (key: keyof typeof search, value: string) =>
     void navigate({ search: (prev) => ({ ...prev, [key]: value }), replace: true });

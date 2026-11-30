@@ -90,6 +90,31 @@ function CollectPage() {
 
   const activeDue = mode === "commission" ? commissionDue : rentDue;
 
+  const s = q.trim().toLowerCase();
+  const list = useMemo(
+    () =>
+      workers
+        .filter(
+          (w) =>
+            !s ||
+            w.full_name.toLowerCase().includes(s) ||
+            w.worker_code.toLowerCase().includes(s) ||
+            w.mobile.includes(s),
+        )
+        .filter((w) => s || (activeDue[w.id] ?? 0) > 0 || (mode === "rent" && (w.monthly_rent_paise ?? 0) > 0))
+        .sort((a, b) => (activeDue[b.id] ?? 0) - (activeDue[a.id] ?? 0)),
+    [workers, s, activeDue, mode],
+  );
+
+  const totalDuePaise = useMemo(
+    () => list.reduce((acc, w) => acc + Math.max(0, activeDue[w.id] ?? 0), 0),
+    [list, activeDue],
+  );
+  const workersWithDueCount = useMemo(
+    () => list.filter((w) => (activeDue[w.id] ?? 0) > 0).length,
+    [list, activeDue],
+  );
+
   if (!canRecordPayment(active.role))
     return <p className="text-muted-foreground">{t("Your role can't record payments.")}</p>;
 
@@ -116,27 +141,6 @@ function CollectPage() {
       />
     );
   }
-
-  const s = q.trim().toLowerCase();
-  const list = workers
-    .filter(
-      (w) =>
-        !s ||
-        w.full_name.toLowerCase().includes(s) ||
-        w.worker_code.toLowerCase().includes(s) ||
-        w.mobile.includes(s),
-    )
-    .filter((w) => s || (activeDue[w.id] ?? 0) > 0 || (mode === "rent" && (w.monthly_rent_paise ?? 0) > 0))
-    .sort((a, b) => (activeDue[b.id] ?? 0) - (activeDue[a.id] ?? 0));
-
-  const totalDuePaise = useMemo(
-    () => list.reduce((acc, w) => acc + Math.max(0, activeDue[w.id] ?? 0), 0),
-    [list, activeDue],
-  );
-  const workersWithDueCount = useMemo(
-    () => list.filter((w) => (activeDue[w.id] ?? 0) > 0).length,
-    [list, activeDue],
-  );
 
   return (
     <div className="mx-auto max-w-2xl pb-12 sm:pb-6">
