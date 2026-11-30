@@ -28,6 +28,7 @@ import {
   ArrowLeft,
   Building2,
   Home,
+  BookOpen,
 } from "lucide-react";
 import { useEffect, useState, createContext, useContext } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -86,6 +87,7 @@ export function useActiveMembership() {
 
 const REPORT_ICONS: Record<ReportKind, typeof Coins> = {
   outstanding: Coins,
+  register: BookOpen,
   attendance: CalendarDays,
   earned: TrendingUp,
   collections: ReceiptText,
@@ -96,7 +98,7 @@ const REPORT_ICONS: Record<ReportKind, typeof Coins> = {
 export const REPORT_NAV_ITEMS = REPORT_CONFIG_ITEMS.map((item) => ({
   kind: item.value,
   label: item.label,
-  icon: REPORT_ICONS[item.value],
+  icon: REPORT_ICONS[item.value] || Coins,
   badge: item.badge,
   explanation: item.explanation,
 }));
@@ -352,7 +354,10 @@ function ShellContent({
                                   : "text-sidebar-foreground/80 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground"
                               }`}
                             >
-                              <sub.icon className="h-3.5 w-3.5 shrink-0 opacity-80" />
+                              {(() => {
+                                const SubIcon = sub.icon || Coins;
+                                return <SubIcon className="h-3.5 w-3.5 shrink-0 opacity-80" />;
+                              })()}
                               <span className="truncate">{t(sub.label)}</span>
                             </Link>
                           );

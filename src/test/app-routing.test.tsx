@@ -14,4 +14,15 @@ describe("App routing", () => {
 
     expect(matches.at(-1)?.routeId).not.toBe(rootRouteId);
   });
+
+  it("verifies REPORT_NAV_ITEMS has valid icons and labels for all reports including register", async () => {
+    const { REPORT_NAV_ITEMS } = await import("@/routes/_authenticated/app");
+    expect(REPORT_NAV_ITEMS.length).toBe(7);
+    for (const item of REPORT_NAV_ITEMS) {
+      expect(item.icon).toBeDefined();
+      expect(typeof item.icon).toBe("object"); // Lucide icon component is a forwardRef / object
+      expect(item.label).toBeTruthy();
+      expect(item.kind).toBeTruthy();
+    }
+  });
 });
