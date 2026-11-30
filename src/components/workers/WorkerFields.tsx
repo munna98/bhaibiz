@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { useT } from "@/lib/i18n";
 import { useQuery } from "@tanstack/react-query";
 import { Input } from "@/components/ui/input";
@@ -205,11 +206,23 @@ export function WorkerAvatar({
   size?: "sm" | "md" | "lg";
   className?: string;
 }) {
-  const t = useT();
+  const [loadError, setLoadError] = useState(false);
   const dims = size === "lg" ? "h-20 w-20 text-2xl" : size === "sm" ? "h-9 w-9 text-sm" : "h-11 w-11 text-base";
   const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join("");
-  return url ? (
-    <img src={url} alt={name} className={cn("shrink-0 rounded-full object-cover", dims, className)} />
+
+  useEffect(() => {
+    setLoadError(false);
+  }, [url]);
+
+  return url && !loadError ? (
+    <img
+      src={url}
+      alt={name}
+      loading="lazy"
+      decoding="async"
+      onError={() => setLoadError(true)}
+      className={cn("shrink-0 rounded-full object-cover", dims, className)}
+    />
   ) : (
     <div className={cn("flex shrink-0 items-center justify-center rounded-full bg-secondary font-semibold text-secondary-foreground", dims, className)}>
       {initials || "?"}

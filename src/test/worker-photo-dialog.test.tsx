@@ -95,5 +95,15 @@ describe("WorkerAvatar", () => {
     const img = screen.getByAltText("Sunil Sharma") as HTMLImageElement;
     expect(img).toBeInTheDocument();
     expect(img.src).toBe("https://example.com/sunil.jpg");
+    expect(img.getAttribute("loading")).toBe("lazy");
+    expect(img.getAttribute("decoding")).toBe("async");
+  });
+
+  it("falls back to initials if image fails to load", () => {
+    render(<WorkerAvatar name="Sunil Sharma" url="https://example.com/broken.jpg" />);
+    const img = screen.getByAltText("Sunil Sharma") as HTMLImageElement;
+    expect(img).toBeInTheDocument();
+    fireEvent.error(img);
+    expect(screen.getByText("SS")).toBeInTheDocument();
   });
 });

@@ -122,6 +122,24 @@ describe("reports configuration and navigation", () => {
     expect(excel[0]?.[2]?.value).toBe("1 (Su)");
   });
 
+  it("sorts workers alphabetically in register report", async () => {
+    const { buildRegisterReport } = await import("@/lib/report-data");
+    const unsortedData: ReportData = {
+      ...data,
+      workers: [
+        { id: "w2", full_name: "Zoya Khan", worker_code: "BB-0002", status: "active", joining_date: "2026-11-01" },
+        { id: "w1", full_name: "Arun Das", worker_code: "BB-0001", status: "active", joining_date: "2026-11-01" },
+        { id: "w3", full_name: "Biju Nair", worker_code: "BB-0003", status: "active", joining_date: "2026-11-01" },
+      ],
+    };
+    const register = buildRegisterReport(unsortedData, "2026-11", "all");
+    expect(register.workers.map((r) => r.worker.full_name)).toEqual([
+      "Arun Das",
+      "Biju Nair",
+      "Zoya Khan",
+    ]);
+  });
+
   it("builds rent report accurately with charges and collections", () => {
     const rentData = {
       ...data,

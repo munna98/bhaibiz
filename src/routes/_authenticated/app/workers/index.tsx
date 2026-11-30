@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { Plus, Search, ZoomIn } from "lucide-react";
 import { myMembershipsQuery, pickActive } from "@/lib/company";
 import {
-  agreementsQuery, canManageWorkers, formatINR, rateOn, signedPhotoUrls, todayISO, workersQuery,
+  agreementsQuery, canManageWorkers, formatINR, photosQuery, rateOn, todayISO, workersQuery,
 } from "@/lib/workers";
 import { accommodationsQuery } from "@/lib/accommodations";
 import { useActiveMembership } from "../../app";
@@ -94,12 +94,11 @@ function WorkersPage() {
     });
   }, [accFilteredWorkers, q, filter, accMap]);
 
-  const paths = workers.map((w) => w.photo_path).filter((p): p is string => !!p);
-  const photos = useQuery({
-    queryKey: ["photo-urls", cid, paths.join("|")],
-    queryFn: () => signedPhotoUrls(paths),
-    staleTime: 30 * 60 * 1000,
-  });
+  const paths = useMemo(
+    () => workers.map((w) => w.photo_path).filter((p): p is string => !!p),
+    [workers],
+  );
+  const photos = useQuery(photosQuery(cid, paths));
 
   return (
     <div className="mx-auto max-w-4xl">

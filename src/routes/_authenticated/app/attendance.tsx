@@ -18,7 +18,7 @@ import {
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { myMembershipsQuery, pickActive } from "@/lib/company";
-import { formatDate, formatINR, signedPhotoUrls, todayISO, workersQuery } from "@/lib/workers";
+import { formatDate, formatINR, photosQuery, todayISO, workersQuery } from "@/lib/workers";
 import {
   addDays,
   attendanceOnQuery,
@@ -296,12 +296,11 @@ function AttendancePage() {
     );
   });
 
-  const paths = list.map((w) => w.photo_path).filter((p): p is string => !!p);
-  const photos = useQuery({
-    queryKey: ["photos", paths],
-    queryFn: () => signedPhotoUrls(paths),
-    staleTime: 50 * 60 * 1000,
-  });
+  const paths = useMemo(
+    () => workers.map((w) => w.photo_path).filter((p): p is string => !!p),
+    [workers],
+  );
+  const photos = useQuery(photosQuery(cid, paths));
 
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ["attendance", cid, date] });

@@ -11,7 +11,7 @@ import { accommodationsQuery } from "@/lib/accommodations";
 import { formatAadhaar, maskAadhaar, validateAadhaar } from "@/lib/aadhaar";
 import {
   agreementsQuery, BUCKET, canChangeRate, canManageWorkers, canSeeAadhaar, documentsQuery, formatDate, formatINR,
-  rateOn, rupeesToPaise, signedPhotoUrls, statusHistoryQuery, todayISO, workersQuery, type Worker,
+  getCachedPhotoUrl, invalidatePhotoCache, rateOn, rupeesToPaise, signedPhotoUrls, statusHistoryQuery, todayISO, workersQuery, type Worker,
 } from "@/lib/workers";
 import { changeAadhaar, revealAadhaar } from "@/lib/workers.functions";
 import { uploadAadhaarDoc, uploadWorkerPhoto } from "@/lib/worker-uploads";
@@ -86,7 +86,9 @@ function Profile({ worker }: { worker: Worker }) {
   const photo = useQuery({
     queryKey: ["photo-url", worker.photo_path],
     queryFn: async () => (worker.photo_path ? (await signedPhotoUrls([worker.photo_path]))[worker.photo_path] : null),
-    staleTime: 30 * 60 * 1000,
+    staleTime: 45 * 60 * 1000,
+    gcTime: 60 * 60 * 1000,
+    placeholderData: () => (worker.photo_path ? getCachedPhotoUrl(worker.photo_path) ?? null : null),
   });
   const photoInput = useRef<HTMLInputElement>(null);
   const [statusOpen, setStatusOpen] = useState(false);
@@ -95,8 +97,10 @@ function Profile({ worker }: { worker: Worker }) {
   async function onPhoto(f: File | undefined) {
     if (!f) return;
     try {
+      if (worker.photo_path) invalidatePhotoCache(worker.photo_path);
       await uploadWorkerPhoto(cid, worker.id, f);
       await qc.invalidateQueries({ queryKey: ["workers", cid] });
+      await qc.invalidateQueries({ queryKey: ["photo-urls", cid] });
       toast.success(t("Photo updated"));
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Upload failed");

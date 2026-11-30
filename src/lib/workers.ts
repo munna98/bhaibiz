@@ -115,13 +115,91 @@ export const documentsQuery = (workerId: string) =>
 
 export const BUCKET = "worker-files";
 
+interface CachedUrl {
+  url: string;
+  expiresAt: number;
+}
+const photoUrlCache = new Map<string, CachedUrl>();
+const EXPIRY_BUFFER_MS = 5 * 60 * 1000;
+const URL_LIFETIME_SEC = 3600;
+
+export function getCachedPhotoUrl(path: string): string | undefined {
+  const cached = photoUrlCache.get(path);
+  if (cached && cached.expiresAt > Date.now() + EXPIRY_BUFFER_MS) {
+    return cached.url;
+  }
+  return undefined;
+}
+
+export function getCachedPhotoUrls(paths: string[]): Record<string, string> {
+  const now = Date.now();
+  const res: Record<string, string> = {};
+  for (const p of paths) {
+    if (!p) continue;
+    const cached = photoUrlCache.get(p);
+    if (cached && cached.expiresAt > now + EXPIRY_BUFFER_MS) {
+      res[p] = cached.url;
+    }
+  }
+  return res;
+}
+
+export function invalidatePhotoCache(path?: string) {
+  if (path) {
+    photoUrlCache.delete(path);
+  } else {
+    photoUrlCache.clear();
+  }
+}
+
 export async function signedPhotoUrls(paths: string[]): Promise<Record<string, string>> {
   if (paths.length === 0) return {};
-  const { data } = await supabase.storage.from(BUCKET).createSignedUrls(paths, 3600);
-  const out: Record<string, string> = {};
-  for (const r of data ?? []) if (r.path && r.signedUrl) out[r.path] = r.signedUrl;
-  return out;
+
+  const now = Date.now();
+  const result: Record<string, string> = {};
+  const toFetch: string[] = [];
+
+  for (const p of paths) {
+    if (!p) continue;
+    const cached = photoUrlCache.get(p);
+    if (cached && cached.expiresAt > now + EXPIRY_BUFFER_MS) {
+      result[p] = cached.url;
+    } else {
+      toFetch.push(p);
+    }
+  }
+
+  if (toFetch.length > 0) {
+    const uniqueToFetch = Array.from(new Set(toFetch));
+    const { data } = await supabase.storage.from(BUCKET).createSignedUrls(uniqueToFetch, URL_LIFETIME_SEC);
+    for (const r of data ?? []) {
+      if (r.path && r.signedUrl) {
+        photoUrlCache.set(r.path, {
+          url: r.signedUrl,
+          expiresAt: now + URL_LIFETIME_SEC * 1000,
+        });
+        result[r.path] = r.signedUrl;
+      }
+    }
+  }
+
+  return result;
 }
+
+export const photosQuery = (companyId: string, paths: string[]) => {
+  const validPaths = paths.filter(Boolean);
+  const pathsKey = validPaths.slice().sort().join("|");
+  return queryOptions({
+    queryKey: ["photo-urls", companyId, pathsKey],
+    queryFn: () => signedPhotoUrls(validPaths),
+    staleTime: 45 * 60 * 1000,
+    gcTime: 60 * 60 * 1000,
+    placeholderData: () => {
+      const cached = getCachedPhotoUrls(validPaths);
+      return Object.keys(cached).length > 0 ? cached : undefined;
+    },
+  });
+};
 
 export const INDIAN_STATES = [
   "West Bengal", "Assam", "Bihar", "Odisha", "Jharkhand", "Uttar Pradesh", "Tamil Nadu", "Karnataka",

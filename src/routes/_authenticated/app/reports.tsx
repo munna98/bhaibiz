@@ -216,13 +216,19 @@ function ReportContent() {
   );
 
   const filteredWorkersForSelect = useMemo(() => {
-    if ((kind !== "rent" && kind !== "register") || !search.accommodation || search.accommodation === "all") {
-      return data.workers;
+    let list = data.workers;
+    if ((kind === "rent" || kind === "register") && search.accommodation && search.accommodation !== "all") {
+      if (search.accommodation === "none") {
+        list = data.workers.filter((w) => !w.accommodation_id);
+      } else {
+        list = data.workers.filter((w) => w.accommodation_id === search.accommodation);
+      }
     }
-    if (search.accommodation === "none") {
-      return data.workers.filter((w) => !w.accommodation_id);
-    }
-    return data.workers.filter((w) => w.accommodation_id === search.accommodation);
+    return [...list].sort(
+      (a, b) =>
+        a.full_name.localeCompare(b.full_name, undefined, { sensitivity: "base" }) ||
+        a.worker_code.localeCompare(b.worker_code),
+    );
   }, [data.workers, search.accommodation, kind]);
 
   const update = (key: keyof typeof search, value: string) =>

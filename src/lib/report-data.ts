@@ -335,18 +335,24 @@ export function buildRegisterReport(
   workerId = "",
   accommodationId = "",
 ): RegisterReportResult {
-  const workers = data.workers.filter((w) => {
-    if (workerId && w.id !== workerId) return false;
-    if (status !== "all" && w.status !== status) return false;
-    if (accommodationId) {
-      if (accommodationId === "none") {
-        if (w.accommodation_id) return false;
-      } else if (w.accommodation_id !== accommodationId) {
-        return false;
+  const workers = data.workers
+    .filter((w) => {
+      if (workerId && w.id !== workerId) return false;
+      if (status !== "all" && w.status !== status) return false;
+      if (accommodationId) {
+        if (accommodationId === "none") {
+          if (w.accommodation_id) return false;
+        } else if (w.accommodation_id !== accommodationId) {
+          return false;
+        }
       }
-    }
-    return true;
-  });
+      return true;
+    })
+    .sort(
+      (a, b) =>
+        a.full_name.localeCompare(b.full_name, undefined, { sensitivity: "base" }) ||
+        a.worker_code.localeCompare(b.worker_code),
+    );
 
   const dates = getDaysInMonth(month);
   const marks = new Map(data.attendance.map((a) => [`${a.worker_id}:${a.work_date}`, a]));

@@ -124,6 +124,7 @@ function NewWorkerPage() {
       if (docs.front) await uploadAadhaarDoc(active.company_id, id, docs.front, "Front").catch(() => problems.push("Aadhaar front copy"));
       if (docs.back) await uploadAadhaarDoc(active.company_id, id, docs.back, "Back").catch(() => problems.push("Aadhaar back copy"));
       await qc.invalidateQueries({ queryKey: ["workers", active.company_id] });
+      await qc.invalidateQueries({ queryKey: ["photo-urls", active.company_id] });
       await qc.invalidateQueries({ queryKey: ["balances", active.company_id] });
       await qc.invalidateQueries({ queryKey: ["agreements", active.company_id] });
       await qc.invalidateQueries({ queryKey: ["reports"] });
