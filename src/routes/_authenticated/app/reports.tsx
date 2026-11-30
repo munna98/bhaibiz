@@ -81,7 +81,7 @@ const REPORT_ICONS: Record<ReportKind, typeof Coins> = {
 
 export const REPORT_CONFIG = REPORT_CONFIG_ITEMS.map((item) => ({
   ...item,
-  icon: REPORT_ICONS[item.value],
+  icon: REPORT_ICONS[item.value] || Coins,
 }));
 
 function getPresetDates(today: string) {
