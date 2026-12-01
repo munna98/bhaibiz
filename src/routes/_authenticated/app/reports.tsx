@@ -105,7 +105,7 @@ export const Route = createFileRoute("/_authenticated/app/reports")({
     if (active && canViewReports(active.role)) {
       const today = todayISO();
       let queryTo = today;
-      if (deps.kind === "register") {
+      if (deps.kind === "register" || deps.kind === "attendance") {
         const m = deps.month || today.slice(0, 7);
         const parts = m.split("-").map(Number);
         if (parts[0] && parts[1]) {
@@ -158,16 +158,16 @@ function ReportContent() {
   const to = search.to || today;
   const from = search.from || `${today.slice(0, 7)}-01`;
   const kind = REPORT_CONFIG.find((k) => k.value === search.kind)?.value ?? "outstanding";
-  const isRegisterKind = kind === "register";
+  const isMonthKind = kind === "register" || kind === "attendance";
   const activeConfig = REPORT_CONFIG.find((k) => k.value === kind) ?? REPORT_CONFIG[0]!;
   const status = ["active", "inactive", "all"].includes(search.status) ? search.status : "active";
-  const isRangeKind = kind === "attendance" || kind === "earned" || kind === "collections";
-  const valid = isRegisterKind
+  const isRangeKind = kind === "earned" || kind === "collections";
+  const valid = isMonthKind
     ? true
     : isRangeKind
     ? validMoneyDate(from, today) && validMoneyDate(to, today) && from <= to
     : validMoneyDate(to, today);
-  const rangeTooLong = kind === "attendance" && (new Date(to).getTime() - new Date(from).getTime()) / 86400000 > 365;
+  const rangeTooLong = false;
   const isOnlyDue = search.only_due === "1";
 
   const isTableView = search.view === "table";
@@ -187,16 +187,26 @@ function ReportContent() {
   const [workerSearchQuery, setWorkerSearchQuery] = useState("");
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
 
-  // Compute queryTo to include all data for selected month if register book
+  // Compute full month bounds and queryTo for monthly calendar reports (register & attendance)
   const parts = selectedMonth.split("-").map(Number);
   const lastDayOfMonth = parts[0] && parts[1] ? new Date(Date.UTC(parts[0], parts[1], 0)).getUTCDate() : 30;
+  const monthStartISO = `${selectedMonth}-01`;
   const monthEndISO = `${selectedMonth}-${String(lastDayOfMonth).padStart(2, "0")}`;
-  const queryTo = isRegisterKind ? monthEndISO : validMoneyDate(to, today) ? to : today;
+  const queryTo = isMonthKind ? monthEndISO : validMoneyDate(to, today) ? to : today;
+  const effectiveFrom = isMonthKind ? monthStartISO : from;
+  const effectiveTo =
+    kind === "attendance"
+      ? monthEndISO > today
+        ? today
+        : monthEndISO
+      : isMonthKind
+      ? monthEndISO
+      : to;
 
   const { data } = useSuspenseQuery(reportsQuery(active.company_id, queryTo));
   const result =
     valid && !rangeTooLong
-      ? buildReport(data, kind, from, to, status, search.worker, accommodationFilter)
+      ? buildReport(data, kind, effectiveFrom, effectiveTo, status, search.worker, accommodationFilter)
       : { headers: [], rows: [], total: 0, moneyColumns: [] };
 
   const registerResult = useMemo(() => {
@@ -258,16 +268,16 @@ function ReportContent() {
 
   const presets = getPresetDates(today);
 
-  const isThisMonthPreset = isRangeKind
-    ? from === presets.thisMonth.from && to === presets.thisMonth.to
-    : kind === "register"
+  const isThisMonthPreset = isMonthKind
     ? selectedMonth === currentMonth
+    : isRangeKind
+    ? from === presets.thisMonth.from && to === presets.thisMonth.to
     : to === presets.today.to;
 
-  const isLastMonthPreset = isRangeKind
-    ? from === presets.lastMonth.from && to === presets.lastMonth.to
-    : kind === "register"
+  const isLastMonthPreset = isMonthKind
     ? selectedMonth === presets.lastMonth.month
+    : isRangeKind
+    ? from === presets.lastMonth.from && to === presets.lastMonth.to
     : to === presets.endOfLastMonth.to;
 
   const isLast30Preset = isRangeKind && from === presets.last30Days.from && to === presets.last30Days.to;
@@ -275,7 +285,7 @@ function ReportContent() {
   const isTodayPreset = isRangeKind && from === presets.today.from && to === presets.today.to;
 
   const dateLabel = useMemo(() => {
-    if (kind === "register") {
+    if (isMonthKind) {
       return selectedMonth === currentMonth
         ? t("This Month")
         : selectedMonth === presets.lastMonth.month
@@ -290,7 +300,7 @@ function ReportContent() {
     if (isRangeKind) return `${formatDate(from)} – ${formatDate(to)}`;
     return `${t("As of")} ${formatDate(to)}`;
   }, [
-    kind,
+    isMonthKind,
     selectedMonth,
     currentMonth,
     presets,
@@ -496,7 +506,7 @@ function ReportContent() {
       }));
       await writeXlsxFile(excelRows(result.headers.map(t), rows), {
         columns: result.headers.map((_, i) => ({ width: i === 1 ? 28 : 22 })),
-      }).toFile(`BhaiBiz-${kind}-${to}.xlsx`);
+      }).toFile(`BhaiBiz-${kind}-${isMonthKind ? selectedMonth : to}.xlsx`);
     } catch {
       toast.error(t("Export failed"));
     }
@@ -975,7 +985,7 @@ function ReportContent() {
                     </>
                   )}
                 </>
-              ) : kind === "register" ? (
+              ) : isMonthKind ? (
                 <>
                   <Button
                     type="button"
@@ -1063,10 +1073,10 @@ function ReportContent() {
 
           {/* Date Range Inputs */}
           <div className="space-y-2">
-            <Label className="text-xs font-semibold text-muted-foreground">{t("Custom dates")}</Label>
-            {kind === "register" ? (
+            <Label className="text-xs font-semibold text-muted-foreground">{t(isMonthKind ? "Month" : "Custom dates")}</Label>
+            {isMonthKind ? (
               <div>
-                <Label htmlFor="report-month-mobile" className="text-xs text-muted-foreground">{t("Month")}</Label>
+                <Label htmlFor="report-month-mobile" className="text-xs text-muted-foreground sr-only">{t("Month")}</Label>
                 <input
                   id="report-month-mobile"
                   type="month"
@@ -1392,7 +1402,7 @@ function ReportContent() {
                 </>
               )}
             </>
-          ) : kind === "register" ? (
+          ) : isMonthKind ? (
             <>
               <Button
                 type="button"
@@ -1478,7 +1488,7 @@ function ReportContent() {
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {kind === "register" ? (
+          {isMonthKind ? (
             <div>
               <Label htmlFor="report-month" className="text-xs">{t("Month")}</Label>
               <input
@@ -1652,13 +1662,13 @@ function ReportContent() {
                 <span className="text-lg font-semibold text-primary">{t(activeConfig.label)}</span>
               </div>
               <p className="mt-1 text-sm text-muted-foreground">
-                {kind === "register"
+                {isMonthKind
                   ? `${selectedMonth} · ${t(status)}${search.accommodation ? ` · ${search.accommodation === "none" ? t("No accommodation") : (accMap.get(search.accommodation) ?? t("Accommodation"))}` : ""}`
                   : kind === "outstanding" || kind === "advances" || kind === "rent"
                   ? `${t("As of")} ${formatDate(to)} · ${t(status)}`
                   : `${formatDate(from)} — ${formatDate(to)} · ${t(status)}`}
                 {isOnlyDue && ` · ${t("Only with balance (> ₹0)")}`}
-                {(kind === "rent" || kind === "attendance") && search.accommodation && (
+                {kind === "rent" && search.accommodation && (
                   ` · ${search.accommodation === "none" ? t("No accommodation") : (accMap.get(search.accommodation) ?? t("Accommodation"))}`
                 )}
               </p>
@@ -1724,8 +1734,11 @@ function ReportContent() {
             kind === "attendance" ? (
               <AttendanceStreakView
                 data={data}
-                from={from}
-                to={to}
+                from={monthStartISO}
+                to={monthEndISO}
+                selectedMonth={selectedMonth}
+                onMonthChange={(m) => update("month", m)}
+                today={today}
                 status={status}
                 workerId={search.worker}
                 accommodationId={search.accommodation}

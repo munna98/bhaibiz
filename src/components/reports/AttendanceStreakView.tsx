@@ -1,6 +1,6 @@
 import { useState, useMemo } from "react";
 import { Link } from "@tanstack/react-router";
-import { formatINR } from "@/lib/workers";
+import { formatINR, todayISO } from "@/lib/workers";
 import { formatDate } from "@/lib/dates";
 import { useT } from "@/lib/i18n";
 import type { ReportData, ReportWorker } from "@/lib/report-data";
@@ -29,12 +29,17 @@ import {
   Check,
   Receipt,
   Banknote,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 
 interface AttendanceStreakViewProps {
   data: ReportData;
   from: string;
   to: string;
+  selectedMonth?: string;
+  onMonthChange?: (month: string) => void;
+  today?: string;
   status?: string;
   workerId?: string;
   accommodationId?: string;
@@ -47,7 +52,7 @@ export type WorkerStreakDay = {
   dayName: string;
   monthShort: string;
   isSunday: boolean;
-  status: "worked" | "not_worked" | "pending" | "not_active";
+  status: "worked" | "not_worked" | "pending" | "not_active" | "upcoming";
   earnedPaise: number;
   paymentStatus: "paid" | "partial" | "unpaid" | "none";
   paidForDayPaise: number;
@@ -79,12 +84,16 @@ export function AttendanceStreakView({
   data,
   from,
   to,
+  selectedMonth,
+  onMonthChange,
+  today: todayProp,
   status = "active",
   workerId = "",
   accommodationId = "",
   accMap,
 }: AttendanceStreakViewProps) {
   const t = useT();
+  const effectiveToday = todayProp ?? todayISO();
   const [filterMode, setFilterMode] = useState<"all" | "unpaid" | "pending" | "low">("all");
   const [unpaidDaysThreshold, setUnpaidDaysThreshold] = useState<number>(4);
   const [selectedWorker, setSelectedWorker] = useState<WorkerStreakRow | null>(null);
@@ -92,6 +101,24 @@ export function AttendanceStreakView({
     row: WorkerStreakRow;
     day: WorkerStreakDay;
   } | null>(null);
+
+  const monthNav = useMemo(() => {
+    if (!selectedMonth) return null;
+    const d = new Date(`${selectedMonth}-01T00:00:00Z`);
+    const dPrev = new Date(d);
+    dPrev.setUTCMonth(dPrev.getUTCMonth() - 1);
+    const dNext = new Date(d);
+    dNext.setUTCMonth(dNext.getUTCMonth() + 1);
+    return {
+      prevMonth: dPrev.toISOString().slice(0, 7),
+      nextMonth: dNext.toISOString().slice(0, 7),
+      monthFormatted: d.toLocaleDateString(undefined, {
+        month: "long",
+        year: "numeric",
+        timeZone: "UTC",
+      }),
+    };
+  }, [selectedMonth]);
 
   // Generate date list between from and to
   const dateList = useMemo(() => {
@@ -170,23 +197,24 @@ export function AttendanceStreakView({
       let totalCollectedPaise = 0;
 
       // Calculate unpaid commission days & per-day settlement via FIFO allocation
+      const effectiveFifoTo = to > effectiveToday ? effectiveToday : to;
       const paidPaise = data.payments
-        .filter((p) => p.worker_id === w.id && p.paid_on <= to && !p.voided_at)
+        .filter((p) => p.worker_id === w.id && p.paid_on <= effectiveFifoTo && !p.voided_at)
         .reduce((s, p) => s + p.amount_paise, 0);
       const adjustedPaise = data.adjustments
-        .filter((a) => a.worker_id === w.id && a.on_date <= to)
+        .filter((a) => a.worker_id === w.id && a.on_date <= effectiveFifoTo)
         .reduce((s, a) => s + (a.kind === "debit" ? -a.amount_paise : a.amount_paise), 0);
       const openingPaise = w.opening_balance_paise ?? 0;
 
       const totalEarnedAll = data.commission
-        .filter((c) => c.worker_id === w.id && c.work_date <= to)
+        .filter((c) => c.worker_id === w.id && c.work_date <= effectiveFifoTo)
         .reduce((s, c) => s + c.amount_paise, 0);
 
       const netDuePaise = Math.max(0, openingPaise + totalEarnedAll - paidPaise - adjustedPaise);
 
-      // FIFO allocation across all worked shifts up to 'to'
+      // FIFO allocation across all worked shifts up to effectiveFifoTo
       const allWorkedDates = data.attendance
-        .filter((a) => a.worker_id === w.id && a.status === "worked" && a.work_date <= to)
+        .filter((a) => a.worker_id === w.id && a.status === "worked" && a.work_date <= effectiveFifoTo)
         .map((a) => a.work_date)
         .sort();
 
@@ -256,6 +284,8 @@ export function AttendanceStreakView({
           dayStatus = "not_worked";
           totalAbsent++;
           tempStreak = 0;
+        } else if (item.date > effectiveToday) {
+          dayStatus = "upcoming";
         } else if (workerActiveOn(w, item.date, data.history)) {
           dayStatus = "pending";
           totalPending++;
@@ -316,7 +346,7 @@ export function AttendanceStreakView({
         b.totalWorked - a.totalWorked ||
         a.worker.full_name.localeCompare(b.worker.full_name),
     );
-  }, [data, workerId, status, accommodationId, dateList, from, to]);
+  }, [data, workerId, status, accommodationId, dateList, from, to, effectiveToday]);
 
   const unpaidCount = useMemo(() => {
     return rows.filter((r) => r.unpaidDaysCount >= unpaidDaysThreshold).length;
@@ -337,6 +367,49 @@ export function AttendanceStreakView({
 
   return (
     <div className="space-y-4">
+      {/* Month Navigator Bar (when in monthly calendar mode) */}
+      {monthNav && selectedMonth && onMonthChange && (
+        <div className="report-controls flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-3 shadow-2xs">
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              className="h-8 w-8"
+              title={t("Previous month")}
+              aria-label={t("Previous month")}
+              onClick={() => onMonthChange(monthNav.prevMonth)}
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </Button>
+
+            <input
+              type="month"
+              aria-label={t("Month")}
+              value={selectedMonth}
+              onChange={(e) => e.target.value && onMonthChange(e.target.value)}
+              className="h-8 rounded-md border border-input bg-background px-2.5 text-xs font-semibold shadow-2xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            />
+
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              className="h-8 w-8"
+              title={t("Next month")}
+              aria-label={t("Next month")}
+              onClick={() => onMonthChange(monthNav.nextMonth)}
+            >
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+
+            <span className="hidden text-sm font-semibold sm:inline ml-1">
+              {monthNav.monthFormatted}
+            </span>
+          </div>
+        </div>
+      )}
+
       {/* Visual Filter Bar & Legend */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-3 shadow-2xs">
         <div className="flex flex-wrap items-center gap-1.5">
@@ -616,6 +689,7 @@ export function AttendanceStreakView({
                     const isWorked = day.status === "worked";
                     const isNotWorked = day.status === "not_worked";
                     const isPending = day.status === "pending";
+                    const isUpcoming = day.status === "upcoming";
                     const hasCash = day.cashCollectedPaise > 0;
                     const showMonthTag =
                       !useCalendarGrid || (spansMultipleMonths && (day.dayNumber === 1 || idx === 0));
@@ -640,6 +714,8 @@ export function AttendanceStreakView({
                             ? "Absent / Off"
                             : isPending
                             ? "Pending Attendance"
+                            : isUpcoming
+                            ? "Upcoming"
                             : "Not Active"
                         }${hasCash ? ` · Cash: ${formatINR(day.cashCollectedPaise)}` : ""}`}
                         className={cn(
@@ -650,9 +726,14 @@ export function AttendanceStreakView({
                             "border-rose-300 bg-rose-100/60 dark:border-rose-900/70 dark:bg-rose-950/40",
                           isPending &&
                             "border-amber-300 bg-amber-50/80 dark:border-amber-800/70 dark:bg-amber-950/40",
+                          isUpcoming &&
+                            (day.isSunday
+                              ? "border-indigo-200/60 bg-indigo-50/25 dark:border-indigo-900/40 dark:bg-indigo-950/15 opacity-55"
+                              : "border-border/40 bg-muted/15 opacity-55"),
                           !isWorked &&
                             !isNotWorked &&
                             !isPending &&
+                            !isUpcoming &&
                             (day.isSunday
                               ? "border-indigo-200/80 bg-indigo-50/40 dark:border-indigo-900/50 dark:bg-indigo-950/20 opacity-80"
                               : "border-border/60 bg-card/60 opacity-60"),
@@ -797,6 +878,10 @@ export function AttendanceStreakView({
                         className="border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300 text-xs font-semibold"
                       >
                         {t("Pending Entry")}
+                      </Badge>
+                    ) : selectedCell.day.status === "upcoming" ? (
+                      <Badge variant="outline" className="text-xs text-muted-foreground">
+                        {t("Upcoming")}
                       </Badge>
                     ) : (
                       <Badge variant="outline" className="text-xs">
@@ -1010,6 +1095,8 @@ export function AttendanceStreakView({
                               ? t("Not Worked")
                               : d.status === "pending"
                               ? t("Pending Entry")
+                              : d.status === "upcoming"
+                              ? t("Upcoming")
                               : t("Off / Inactive")}
                           </div>
                         </div>

@@ -127,7 +127,7 @@ describe("ReportsPage component loading", () => {
     expect(screen.getByText("Reports")).toBeDefined();
   });
 
-  it("hides Today and Last 7 Days quick presets on attendance calendar report", async () => {
+  it("uses full month calendar and hides From/To and short presets on attendance report", async () => {
     const qc = new QueryClient({
       defaultOptions: {
         queries: { retry: false },
@@ -135,18 +135,23 @@ describe("ReportsPage component loading", () => {
     });
 
     const today = new Date().toISOString().slice(0, 10);
+    const month = today.slice(0, 7);
+    const [y, m] = month.split("-").map(Number);
+    const lastDay = y && m ? new Date(Date.UTC(y, m, 0)).getUTCDate() : 30;
+    const monthEndISO = `${month}-${String(lastDay).padStart(2, "0")}`;
     qc.setQueryData(["reports", "c1", today], mockReportData);
+    qc.setQueryData(["reports", "c1", monthEndISO], mockReportData);
     qc.setQueryData(["accommodations", "c1"], [{ id: "acc1", name: "Camp Alpha" }]);
 
     vi.spyOn(Route, "useSearch").mockReturnValue({
       kind: "attendance",
-      from: `${today.slice(0, 7)}-01`,
-      to: today,
+      from: "",
+      to: "",
       status: "active",
       worker: "",
       only_due: "",
       accommodation: "",
-      month: "",
+      month,
       view: "",
     } as any);
 
@@ -159,8 +164,13 @@ describe("ReportsPage component loading", () => {
 
     expect(screen.getAllByText("This Month").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Last Month").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Last 30 Days").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Last 30 Days")).toBeNull();
     expect(screen.queryByText("Last 7 Days")).toBeNull();
     expect(screen.queryByText("Today")).toBeNull();
+    expect(screen.queryByLabelText("From")).toBeNull();
+    expect(screen.queryByLabelText("To")).toBeNull();
+    expect(screen.getAllByLabelText("Month").length).toBeGreaterThan(0);
+    // Full month days including the last day of the month are rendered
+    expect(screen.getAllByText(String(lastDay)).length).toBeGreaterThan(0);
   });
 });

@@ -154,6 +154,34 @@ describe("Infographic Report Components", () => {
     expect(screen.getByText("No worker records match this filter.")).toBeInTheDocument();
   });
 
+  it("AttendanceStreakView renders full month with upcoming days after today and month navigation", () => {
+    const onMonthChange = vi.fn();
+    render(
+      <AttendanceStreakView
+        data={mockReportData}
+        from="2026-12-01"
+        to="2026-12-31"
+        selectedMonth="2026-12"
+        onMonthChange={onMonthChange}
+        today="2026-12-01"
+        status="active"
+        accMap={accMap}
+      />,
+    );
+
+    // All 31 days of December rendered even when today is Dec 1
+    expect(screen.getByText("31")).toBeInTheDocument();
+    // Dec 1 is pending, Dec 2..31 are Upcoming (not pending)
+    expect(screen.getByText("1 pending")).toBeInTheDocument();
+    expect(screen.getByTitle("31-12-2026: Upcoming")).toBeInTheDocument();
+
+    // Month navigation buttons work
+    fireEvent.click(screen.getByTitle("Previous month"));
+    expect(onMonthChange).toHaveBeenCalledWith("2026-11");
+    fireEvent.click(screen.getByTitle("Next month"));
+    expect(onMonthChange).toHaveBeenCalledWith("2027-01");
+  });
+
   it("BalanceExposureView renders outstanding risk cohorts and financial flow meters", () => {
     render(
       <BalanceExposureView
