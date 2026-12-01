@@ -6,7 +6,6 @@ import { useT } from "@/lib/i18n";
 import type { RegisterReportResult, RegisterDayCell, RegisterWorkerRow } from "@/lib/report-data";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
 import {
   Sheet,
   SheetContent,
@@ -15,34 +14,24 @@ import {
   SheetDescription,
 } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
-import { WorkerAvatar } from "@/components/workers/WorkerFields";
 import {
   ChevronLeft,
   ChevronRight,
-  LayoutGrid,
-  Table as TableIcon,
   ExternalLink,
   Check,
   Receipt,
-  IndianRupee,
 } from "lucide-react";
 
 interface RegisterReportViewProps {
   result: RegisterReportResult;
   selectedMonth: string;
-  viewMode: "cards" | "book";
-  onViewModeChange: (mode: "cards" | "book") => void;
   onMonthChange: (month: string) => void;
-  accMap: Map<string, string>;
 }
 
 export function RegisterReportView({
   result,
   selectedMonth,
-  viewMode,
-  onViewModeChange,
   onMonthChange,
-  accMap,
 }: RegisterReportViewProps) {
   const t = useT();
 
@@ -74,13 +63,6 @@ export function RegisterReportView({
     };
   }, [selectedMonth]);
 
-  // First day of month offset for 7-day calendar alignment (0 for Sunday)
-  const firstDayOfWeekIndex = useMemo(() => {
-    if (!result.dates[0]) return 0;
-    const d = new Date(`${result.dates[0].date}T00:00:00Z`);
-    return d.getUTCDay();
-  }, [result.dates]);
-
   // Week ranges for quick navigation in book view
   const weekChunks = useMemo(() => {
     const totalDays = result.dates.length;
@@ -102,12 +84,12 @@ export function RegisterReportView({
   const tableContainerRef = useRef<HTMLDivElement>(null);
   const workerHeaderRef = useRef<HTMLTableCellElement>(null);
 
-  // Reset horizontal scroll when month or view mode changes
+  // Reset horizontal scroll when month changes
   useEffect(() => {
     if (tableContainerRef.current) {
       tableContainerRef.current.scrollLeft = 0;
     }
-  }, [selectedMonth, viewMode]);
+  }, [selectedMonth]);
 
   const scrollToDay = (dayNum: number) => {
     const container = tableContainerRef.current;
@@ -191,30 +173,6 @@ export function RegisterReportView({
 
           <span className="hidden text-sm font-semibold sm:inline ml-1">{monthFormatted}</span>
         </div>
-
-        {/* View Mode Toggle: Cards vs Book */}
-        <div className="flex items-center gap-1.5 rounded-lg border bg-muted/60 p-1">
-          <Button
-            type="button"
-            size="sm"
-            variant={viewMode === "cards" ? "default" : "ghost"}
-            className="h-7 px-2.5 text-xs font-medium gap-1.5"
-            onClick={() => onViewModeChange("cards")}
-          >
-            <LayoutGrid className="h-3.5 w-3.5" />
-            <span>{t("Cards view")}</span>
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant={viewMode === "book" ? "default" : "ghost"}
-            className="h-7 px-2.5 text-xs font-medium gap-1.5"
-            onClick={() => onViewModeChange("book")}
-          >
-            <TableIcon className="h-3.5 w-3.5" />
-            <span>{t("Book view")}</span>
-          </Button>
-        </div>
       </div>
 
       {/* Legend Information */}
@@ -244,170 +202,8 @@ export function RegisterReportView({
         </div>
       </div>
 
-      {/* VIEW MODE 1: CARDS VIEW (Optimized for Mobile Portrait & Responsive) */}
-      {viewMode === "cards" ? (
-        <div className="space-y-4">
-          {result.workers.map((w) => {
-            const accName = w.worker.accommodation_id
-              ? accMap.get(w.worker.accommodation_id)
-              : null;
-            return (
-              <Card key={w.worker.id} className="overflow-hidden border shadow-xs">
-                {/* Worker Card Header */}
-                <div className="border-b bg-muted/30 p-3 sm:p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5">
-                      <WorkerAvatar
-                        name={w.worker.full_name}
-                        size="sm"
-                        className="h-8 w-8 text-xs shrink-0"
-                      />
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <Link
-                            to="/app/workers/$workerId"
-                            params={{ workerId: w.worker.id }}
-                            className="font-bold text-base text-primary hover:underline"
-                          >
-                            {w.worker.full_name}
-                          </Link>
-                          <Badge variant="outline" className="font-mono text-[11px]">
-                            {w.worker.worker_code}
-                          </Badge>
-                          {accName && (
-                            <Badge variant="secondary" className="text-[10px]">
-                              {accName}
-                            </Badge>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Monthly Summary Badges */}
-                    <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                      <Badge
-                        variant="outline"
-                        className="border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 font-medium"
-                      >
-                        {w.totalPresentDays} {t("Present (X)")}
-                      </Badge>
-                      <Badge
-                        variant="outline"
-                        className="border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-300 font-medium"
-                      >
-                        {w.totalAbsentDays} {t("Absent (A)")}
-                      </Badge>
-                      <Badge variant="outline" className="font-medium text-foreground">
-                        {t("Earned")}: {formatINR(w.totalEarnedPaise)}
-                      </Badge>
-                      {w.totalCashCollectedPaise > 0 && (
-                        <Badge
-                          variant="outline"
-                          className="border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 font-medium"
-                        >
-                          💵 {formatINR(w.totalCashCollectedPaise)}
-                        </Badge>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                {/* 7-Day Calendar Grid for this Worker */}
-                <CardContent className="p-3 sm:p-4">
-                  <div className="grid grid-cols-7 gap-1 sm:gap-1.5 text-center text-xs">
-                    {/* Weekday Header */}
-                    {["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map((day, idx) => (
-                      <div
-                        key={day}
-                        className={cn(
-                          "py-1 font-semibold text-[11px]",
-                          idx === 0 ? "text-rose-600 dark:text-rose-400" : "text-muted-foreground",
-                        )}
-                      >
-                        {day}
-                      </div>
-                    ))}
-
-                    {/* Blank offset tiles for start of month */}
-                    {Array.from({ length: firstDayOfWeekIndex }).map((_, i) => (
-                      <div key={`offset-${i}`} className="min-h-[46px] rounded bg-muted/10 opacity-30" />
-                    ))}
-
-                    {/* Day Cells */}
-                    {w.days.map((day) => {
-                      const isWorked = day.status === "worked";
-                      const isNotWorked = day.status === "not_worked";
-                      const hasCash = day.cashCollectedPaise > 0;
-
-                      return (
-                        <button
-                          key={day.date}
-                          type="button"
-                          onClick={() => setSelectedCell({ worker: w.worker, day })}
-                          className={cn(
-                            "relative flex min-h-[48px] sm:min-h-[52px] flex-col items-center justify-between rounded-md border p-1 transition-all hover:ring-2 hover:ring-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary text-left",
-                            isWorked &&
-                              "border-emerald-200 bg-emerald-50/70 dark:border-emerald-900/60 dark:bg-emerald-950/30",
-                            isNotWorked &&
-                              "border-rose-200 bg-rose-50/70 dark:border-rose-900/60 dark:bg-rose-950/30",
-                            !isWorked && !isNotWorked && "border-border/60 bg-card/60",
-                            day.isSunday && "bg-rose-500/[0.04]",
-                          )}
-                        >
-                          {/* Day Number */}
-                          <div className="flex w-full items-center justify-between">
-                            <span
-                              className={cn(
-                                "text-[10px] font-medium leading-none",
-                                day.isSunday
-                                  ? "font-bold text-rose-600 dark:text-rose-400"
-                                  : "text-muted-foreground",
-                              )}
-                            >
-                              {day.dayNumber}
-                            </span>
-
-                            {/* Attendance Symbol */}
-                            {isWorked ? (
-                              <span className="font-extrabold text-[12px] text-emerald-700 dark:text-emerald-400 leading-none">
-                                X
-                              </span>
-                            ) : isNotWorked ? (
-                              <span className="font-extrabold text-[12px] text-rose-600 dark:text-rose-400 leading-none">
-                                A
-                              </span>
-                            ) : (
-                              <span className="text-[11px] text-muted-foreground/40 leading-none">
-                                —
-                              </span>
-                            )}
-                          </div>
-
-                          {/* Monetary Indicators: Earned & Cash Collected */}
-                          <div className="mt-1 flex w-full flex-col items-center justify-end text-[9px] sm:text-[10px] leading-tight">
-                            {isWorked && day.earnedPaise > 0 && (
-                              <span className="font-semibold text-foreground/90">
-                                ₹{Math.round(day.earnedPaise / 100)}
-                              </span>
-                            )}
-                            {hasCash && (
-                              <span className="font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-100/80 dark:bg-emerald-900/60 rounded px-1 mt-0.5 whitespace-nowrap">
-                                💵₹{Math.round(day.cashCollectedPaise / 100)}
-                              </span>
-                            )}
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </CardContent>
-              </Card>
-            );
-          })}
-        </div>
-      ) : (
-        /* VIEW MODE 2: REGISTER BOOK MATRIX (Traditional Muster Roll View) */
-        <div className="space-y-3">
+      {/* REGISTER BOOK MATRIX (Traditional Muster Roll View) */}
+      <div className="space-y-3">
           {/* Week jump buttons on small screens */}
           <div className="report-controls flex items-center gap-1.5 overflow-x-auto pb-1 text-xs">
             <span className="font-medium text-muted-foreground whitespace-nowrap">{t("Jump to week")}:</span>
@@ -623,7 +419,6 @@ export function RegisterReportView({
             </table>
           </div>
         </div>
-      )}
 
       {/* DETAIL INSPECTION BOTTOM SHEET */}
       <Sheet open={!!selectedCell} onOpenChange={(open) => !open && setSelectedCell(null)}>

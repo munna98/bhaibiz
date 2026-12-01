@@ -45,7 +45,6 @@ import { validMoneyDate } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { useActiveMembership } from "../app";
 import { useT } from "@/lib/i18n";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { RegisterReportView } from "@/components/reports/RegisterReportView";
 import { AttendanceStreakView } from "@/components/reports/AttendanceStreakView";
 import { CommissionEarnedView } from "@/components/reports/CommissionEarnedView";
@@ -153,7 +152,6 @@ function ReportContent() {
   const navigate = useNavigate({ from: Route.fullPath });
   const qc = useQueryClient();
 
-  const isMobile = useIsMobile();
   const today = todayISO();
   const currentMonth = today.slice(0, 7);
   const selectedMonth = search.month || currentMonth;
@@ -172,13 +170,6 @@ function ReportContent() {
   const rangeTooLong = kind === "attendance" && (new Date(to).getTime() - new Date(from).getTime()) / 86400000 > 365;
   const isOnlyDue = search.only_due === "1";
 
-  const activeViewMode: "cards" | "book" =
-    search.view === "book" || search.view === "cards"
-      ? (search.view as "cards" | "book")
-      : isMobile
-      ? "cards"
-      : "book";
-
   const isTableView = search.view === "table";
 
   const { data: accommodations = [] } = useQuery(accommodationsQuery(active.company_id));
@@ -188,7 +179,8 @@ function ReportContent() {
     return m;
   }, [accommodations]);
 
-  const accommodationFilter = kind === "rent" || kind === "register" ? search.accommodation : "";
+  const accommodationFilter =
+    kind === "rent" || kind === "register" || kind === "attendance" ? search.accommodation : "";
 
   const [workerOpen, setWorkerOpen] = useState(false);
   const [workerSheetOpen, setWorkerSheetOpen] = useState(false);
@@ -219,7 +211,7 @@ function ReportContent() {
 
   const filteredWorkersForSelect = useMemo(() => {
     let list = data.workers;
-    if ((kind === "rent" || kind === "register") && search.accommodation && search.accommodation !== "all") {
+    if ((kind === "rent" || kind === "register" || kind === "attendance") && search.accommodation && search.accommodation !== "all") {
       if (search.accommodation === "none") {
         list = data.workers.filter((w) => !w.accommodation_id);
       } else {
@@ -791,8 +783,8 @@ function ReportContent() {
           <ChevronDown className="h-3 w-3 opacity-60" />
         </button>
 
-        {/* Accommodation Chip (if rent or register) */}
-        {(kind === "rent" || kind === "register") && accommodations.length > 0 && (
+        {/* Accommodation Chip (if rent, register, or attendance) */}
+        {(kind === "rent" || kind === "register" || kind === "attendance") && accommodations.length > 0 && (
           <button
             type="button"
             onClick={() => setMobileFilterOpen(true)}
@@ -1121,7 +1113,7 @@ function ReportContent() {
           </div>
 
           {/* Accommodation Select */}
-          {(kind === "rent" || kind === "register") && accommodations.length > 0 && (
+          {(kind === "rent" || kind === "register" || kind === "attendance") && accommodations.length > 0 && (
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold text-muted-foreground">{t("Accommodation")}</Label>
               <Select
@@ -1508,7 +1500,7 @@ function ReportContent() {
               </div>
             </>
           )}
-          {(kind === "rent" || kind === "register") && accommodations.length > 0 && (
+          {(kind === "rent" || kind === "register" || kind === "attendance") && accommodations.length > 0 && (
             <div>
               <Label className="text-xs">{t("Accommodation")}</Label>
               <Select
@@ -1658,7 +1650,7 @@ function ReportContent() {
                   ? `${t("As of")} ${formatDate(to)} · ${t(status)}`
                   : `${formatDate(from)} — ${formatDate(to)} · ${t(status)}`}
                 {isOnlyDue && ` · ${t("Only with balance (> ₹0)")}`}
-                {kind === "rent" && search.accommodation && (
+                {(kind === "rent" || kind === "attendance") && search.accommodation && (
                   ` · ${search.accommodation === "none" ? t("No accommodation") : (accMap.get(search.accommodation) ?? t("Accommodation"))}`
                 )}
               </p>
@@ -1718,10 +1710,7 @@ function ReportContent() {
             <RegisterReportView
               result={registerResult}
               selectedMonth={selectedMonth}
-              viewMode={activeViewMode}
-              onViewModeChange={(m) => update("view", m)}
               onMonthChange={(m) => update("month", m)}
-              accMap={accMap}
             />
           ) : !isTableView ? (
             kind === "attendance" ? (

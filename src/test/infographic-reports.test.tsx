@@ -100,7 +100,7 @@ const mockReportData: ReportData = {
 const accMap = new Map([["acc1", "Camp Alpha"]]);
 
 describe("Infographic Report Components", () => {
-  it("AttendanceStreakView renders worker heat strips, rate badges, and details drawer", () => {
+  it("AttendanceStreakView renders calendar squares with earned/cash, day inspection sheet, and details drawer", () => {
     render(
       <AttendanceStreakView
         data={mockReportData}
@@ -118,7 +118,20 @@ describe("Infographic Report Components", () => {
     // Check attendance rate badge (2 worked / 3 marked = 67%)
     expect(screen.getByText(/2 \/ 3 \(67%\)/)).toBeInTheDocument();
 
-    // Check detail drawer opens
+    // Check calendar weekday headers and Register Book style day squares (earned + cash)
+    expect(screen.getByText("Su")).toBeInTheDocument();
+    expect(screen.getAllByText("₹250").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("💵₹200").length).toBeGreaterThan(0);
+
+    // Clicking a day square opens the single-day inspection drawer with receipts
+    const nov2Square = screen.getByTitle(/02-11-2026.*Cash/);
+    fireEvent.click(nov2Square);
+    expect(screen.getByText("Daily commission")).toBeInTheDocument();
+    expect(screen.getByText("RCPT-2026-0001")).toBeInTheDocument();
+
+    // Close day drawer and open full period details drawer
+    const closeBtns = screen.getAllByRole("button", { name: "Close" });
+    fireEvent.click(closeBtns[closeBtns.length - 1]!);
     const detailsBtn = screen.getByText("Details");
     fireEvent.click(detailsBtn);
 

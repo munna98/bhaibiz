@@ -18,7 +18,6 @@ import {
 import { cn } from "@/lib/utils";
 import { WorkerAvatar } from "@/components/workers/WorkerFields";
 import {
-  Flame,
   AlertTriangle,
   Clock,
   CalendarDays,
@@ -27,6 +26,8 @@ import {
   XCircle,
   HelpCircle,
   Coins,
+  Check,
+  Receipt,
 } from "lucide-react";
 
 interface AttendanceStreakViewProps {
@@ -43,9 +44,14 @@ export type WorkerStreakDay = {
   date: string;
   dayNumber: number;
   dayName: string;
+  monthShort: string;
   isSunday: boolean;
   status: "worked" | "not_worked" | "pending" | "not_active";
   earnedPaise: number;
+  cashCollectedPaise: number;
+  otherCollectedPaise: number;
+  totalCollectedPaise: number;
+  receipts: { id: string; receiptNo: string; amountPaise: number; method: string }[];
 };
 
 export type WorkerStreakRow = {
@@ -58,9 +64,13 @@ export type WorkerStreakRow = {
   currentStreak: number;
   longestStreak: number;
   totalEarnedPaise: number;
+  totalCashCollectedPaise: number;
+  totalCollectedPaise: number;
   unpaidDaysCount: number;
   netDuePaise: number;
 };
+
+const MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 export function AttendanceStreakView({
   data,
@@ -75,10 +85,14 @@ export function AttendanceStreakView({
   const [filterMode, setFilterMode] = useState<"all" | "unpaid" | "pending" | "low">("all");
   const [unpaidDaysThreshold, setUnpaidDaysThreshold] = useState<number>(4);
   const [selectedWorker, setSelectedWorker] = useState<WorkerStreakRow | null>(null);
+  const [selectedCell, setSelectedCell] = useState<{
+    row: WorkerStreakRow;
+    day: WorkerStreakDay;
+  } | null>(null);
 
   // Generate date list between from and to
   const dateList = useMemo(() => {
-    const list: { date: string; dayNumber: number; dayName: string; isSunday: boolean }[] = [];
+    const list: { date: string; dayNumber: number; dayName: string; monthShort: string; isSunday: boolean }[] = [];
     const weekdayNames = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
     for (let cur = from; cur <= to; ) {
       const d = new Date(`${cur}T00:00:00Z`);
@@ -86,6 +100,7 @@ export function AttendanceStreakView({
         date: cur,
         dayNumber: d.getUTCDate(),
         dayName: weekdayNames[d.getUTCDay()] ?? "",
+        monthShort: MONTH_SHORT[d.getUTCMonth()] ?? "",
         isSunday: d.getUTCDay() === 0,
       });
       const next = new Date(d);
@@ -94,6 +109,13 @@ export function AttendanceStreakView({
     }
     return list;
   }, [from, to]);
+
+  const spansMultipleMonths = from.slice(0, 7) !== to.slice(0, 7);
+  const useCalendarGrid = dateList.length <= 45;
+  const firstDayOfWeekIndex = useMemo(() => {
+    if (!dateList[0]) return 0;
+    return new Date(`${dateList[0].date}T00:00:00Z`).getUTCDay();
+  }, [dateList]);
 
   // Compute attendance rows per worker
   const rows = useMemo(() => {
@@ -121,6 +143,16 @@ export function AttendanceStreakView({
       commissionMap.set(key, (commissionMap.get(key) ?? 0) + c.amount_paise);
     }
 
+    const paymentsByWorkerDate = new Map<string, typeof data.payments>();
+    for (const p of data.payments) {
+      if (!p.voided_at) {
+        const key = `${p.worker_id}:${p.paid_on}`;
+        const list = paymentsByWorkerDate.get(key) ?? [];
+        list.push(p);
+        paymentsByWorkerDate.set(key, list);
+      }
+    }
+
     const result: WorkerStreakRow[] = [];
 
     for (const w of workers) {
@@ -131,6 +163,8 @@ export function AttendanceStreakView({
       let longestStreak = 0;
       let tempStreak = 0;
       let totalEarnedPaise = 0;
+      let totalCashCollectedPaise = 0;
+      let totalCollectedPaise = 0;
 
       const days: WorkerStreakDay[] = [];
 
@@ -138,6 +172,26 @@ export function AttendanceStreakView({
         const mark = marksMap.get(`${w.id}:${item.date}`);
         const earned = commissionMap.get(`${w.id}:${item.date}`) ?? 0;
         totalEarnedPaise += earned;
+
+        const dayPayments = paymentsByWorkerDate.get(`${w.id}:${item.date}`) ?? [];
+        let cashCollectedPaise = 0;
+        let otherCollectedPaise = 0;
+        const receipts = dayPayments.map((p) => {
+          const isCash = p.method.toLowerCase() === "cash";
+          if (isCash) {
+            cashCollectedPaise += p.amount_paise;
+          } else {
+            otherCollectedPaise += p.amount_paise;
+          }
+          return {
+            id: p.id,
+            receiptNo: p.receipt_no,
+            amountPaise: p.amount_paise,
+            method: p.method,
+          };
+        });
+        totalCashCollectedPaise += cashCollectedPaise;
+        totalCollectedPaise += cashCollectedPaise + otherCollectedPaise;
 
         let dayStatus: WorkerStreakDay["status"] = "not_active";
 
@@ -163,9 +217,14 @@ export function AttendanceStreakView({
           date: item.date,
           dayNumber: item.dayNumber,
           dayName: item.dayName,
+          monthShort: item.monthShort,
           isSunday: item.isSunday,
           status: dayStatus,
           earnedPaise: earned,
+          cashCollectedPaise,
+          otherCollectedPaise,
+          totalCollectedPaise: cashCollectedPaise + otherCollectedPaise,
+          receipts,
         });
       }
 
@@ -221,6 +280,8 @@ export function AttendanceStreakView({
         currentStreak,
         longestStreak,
         totalEarnedPaise,
+        totalCashCollectedPaise,
+        totalCollectedPaise,
         unpaidDaysCount,
         netDuePaise,
       });
@@ -337,28 +398,40 @@ export function AttendanceStreakView({
         </div>
 
         {/* Legend */}
-        <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-          <div className="flex items-center gap-1.5">
-            <span className="h-3 w-3 rounded-xs bg-emerald-500 dark:bg-emerald-600 inline-block" />
+        <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-xs text-muted-foreground">
+          <div className="flex items-center gap-1">
+            <span className="inline-flex h-4 w-4 items-center justify-center rounded border border-emerald-200 bg-emerald-50 text-[11px] font-bold text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300">
+              X
+            </span>
             <span>{t("Worked")}</span>
           </div>
-          <div className="flex items-center gap-1.5">
-            <span className="h-3 w-3 rounded-xs bg-rose-400 dark:bg-rose-600 inline-block" />
+          <div className="flex items-center gap-1">
+            <span className="inline-flex h-4 w-4 items-center justify-center rounded border border-rose-200 bg-rose-50 text-[11px] font-bold text-rose-700 dark:border-rose-800 dark:bg-rose-950/80 dark:text-rose-300">
+              A
+            </span>
             <span>{t("Absent")}</span>
           </div>
-          <div className="flex items-center gap-1.5">
-            <span className="h-3 w-3 rounded-xs bg-amber-400 dark:bg-amber-600 inline-block" />
+          <div className="flex items-center gap-1">
+            <span className="inline-flex h-4 w-4 items-center justify-center rounded border border-amber-300 bg-amber-50 text-[11px] font-bold text-amber-700 dark:border-amber-800 dark:bg-amber-950/80 dark:text-amber-300">
+              ?
+            </span>
             <span>{t("Pending")}</span>
           </div>
-          <div className="flex items-center gap-1.5">
-            <span className="h-3 w-3 rounded-xs bg-muted border inline-block" />
+          <div className="flex items-center gap-1">
+            <span className="inline-flex h-4 w-4 items-center justify-center rounded bg-emerald-500/10 text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
+              💵
+            </span>
+            <span>{t("Cash Collected")}</span>
+          </div>
+          <div className="flex items-center gap-1">
+            <span className="text-muted-foreground font-mono">—</span>
             <span>{t("Off / Inactive")}</span>
           </div>
         </div>
       </div>
 
-      {/* Worker Streak Cards */}
-      <div className="space-y-3">
+      {/* Worker Attendance Cards */}
+      <div className="space-y-4">
         {filteredRows.map((r) => {
           const accName = r.worker.accommodation_id
             ? accMap.get(r.worker.accommodation_id)
@@ -367,11 +440,11 @@ export function AttendanceStreakView({
           return (
             <Card
               key={r.worker.id}
-              className="overflow-hidden border transition-all hover:border-primary/50 shadow-2xs"
+              className="overflow-hidden border shadow-xs transition-all hover:border-primary/40"
             >
-              <div className="p-3 sm:p-4">
-                {/* Worker Top Details */}
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5">
+              {/* Worker Card Header */}
+              <div className="border-b bg-muted/30 p-3 sm:p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5">
                     <WorkerAvatar
                       name={r.worker.full_name}
@@ -404,6 +477,7 @@ export function AttendanceStreakView({
                     </div>
                   </div>
 
+                  {/* Summary Badges */}
                   <div className="flex flex-wrap items-center gap-1.5 text-xs">
                     {r.unpaidDaysCount > 0 && (
                       <Badge
@@ -443,6 +517,15 @@ export function AttendanceStreakView({
                       {t("Earned")}: {formatINR(r.totalEarnedPaise)}
                     </Badge>
 
+                    {r.totalCashCollectedPaise > 0 && (
+                      <Badge
+                        variant="outline"
+                        className="border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 font-medium"
+                      >
+                        💵 {formatINR(r.totalCashCollectedPaise)}
+                      </Badge>
+                    )}
+
                     <Button
                       type="button"
                       variant="ghost"
@@ -454,56 +537,128 @@ export function AttendanceStreakView({
                     </Button>
                   </div>
                 </div>
-
-                {/* Heatmap Days Grid - Wraps to next row on mobile without horizontal scroll */}
-                <div className="pt-1.5 pb-0.5">
-                  <div className="flex flex-wrap items-center gap-1 sm:gap-1.5">
-                    {r.days.map((day) => {
-                      const isWorked = day.status === "worked";
-                      const isNotWorked = day.status === "not_worked";
-                      const isPending = day.status === "pending";
-
-                      return (
-                        <button
-                          key={day.date}
-                          type="button"
-                          onClick={() => setSelectedWorker(r)}
-                          title={`${formatDate(day.date)}: ${
-                            isWorked
-                              ? `Worked (${formatINR(day.earnedPaise)})`
-                              : isNotWorked
-                              ? "Absent / Off"
-                              : isPending
-                              ? "Pending Attendance"
-                              : "Not Active"
-                          }`}
-                          className={cn(
-                            "flex h-8 w-7 sm:w-7.5 shrink-0 flex-col items-center justify-between rounded-xs p-0.5 text-[9px] font-semibold transition-all hover:scale-110 hover:ring-1 hover:ring-primary focus-visible:outline-none",
-                            isWorked &&
-                              "bg-emerald-500 text-white dark:bg-emerald-600 shadow-2xs",
-                            isNotWorked &&
-                              "bg-rose-400 text-white dark:bg-rose-600 shadow-2xs",
-                            isPending &&
-                              "bg-amber-400 text-amber-950 dark:bg-amber-500 animate-pulse",
-                            !isWorked &&
-                              !isNotWorked &&
-                              !isPending &&
-                              "bg-muted/40 text-muted-foreground/50 border border-muted",
-                            day.isSunday && !isWorked && "border-rose-400/40",
-                          )}
-                        >
-                          <span className="leading-none opacity-85 text-[8px]">
-                            {day.dayNumber}
-                          </span>
-                          <span className="leading-none font-bold">
-                            {isWorked ? "X" : isNotWorked ? "A" : isPending ? "?" : "·"}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
               </div>
+
+              {/* Day Squares Grid (7-day calendar layout for <= 45 days, compact responsive grid for longer ranges) */}
+              <CardContent className="p-3 sm:p-4">
+                <div
+                  className={cn(
+                    "grid gap-1 sm:gap-1.5 text-center text-xs",
+                    useCalendarGrid
+                      ? "grid-cols-7"
+                      : "grid-cols-[repeat(auto-fill,minmax(52px,1fr))]",
+                  )}
+                >
+                  {/* Weekday Header (in calendar mode) */}
+                  {useCalendarGrid &&
+                    ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map((day, idx) => (
+                      <div
+                        key={day}
+                        className={cn(
+                          "py-1 font-semibold text-[11px]",
+                          idx === 0 ? "text-rose-600 dark:text-rose-400" : "text-muted-foreground",
+                        )}
+                      >
+                        {day}
+                      </div>
+                    ))}
+
+                  {/* Blank offset tiles for start of range in calendar mode */}
+                  {useCalendarGrid &&
+                    Array.from({ length: firstDayOfWeekIndex }).map((_, i) => (
+                      <div key={`offset-${i}`} className="min-h-[46px] rounded bg-muted/10 opacity-30" />
+                    ))}
+
+                  {/* Day Cells */}
+                  {r.days.map((day, idx) => {
+                    const isWorked = day.status === "worked";
+                    const isNotWorked = day.status === "not_worked";
+                    const isPending = day.status === "pending";
+                    const hasCash = day.cashCollectedPaise > 0;
+                    const showMonthTag =
+                      !useCalendarGrid || (spansMultipleMonths && (day.dayNumber === 1 || idx === 0));
+
+                    return (
+                      <button
+                        key={day.date}
+                        type="button"
+                        onClick={() => setSelectedCell({ row: r, day })}
+                        title={`${formatDate(day.date)}: ${
+                          isWorked
+                            ? `Worked (${formatINR(day.earnedPaise)})`
+                            : isNotWorked
+                            ? "Absent / Off"
+                            : isPending
+                            ? "Pending Attendance"
+                            : "Not Active"
+                        }${hasCash ? ` · Cash: ${formatINR(day.cashCollectedPaise)}` : ""}`}
+                        className={cn(
+                          "relative flex min-h-[48px] sm:min-h-[52px] flex-col items-center justify-between rounded-md border p-1 transition-all hover:ring-2 hover:ring-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary text-left cursor-pointer",
+                          isWorked &&
+                            "border-emerald-200 bg-emerald-50/70 dark:border-emerald-900/60 dark:bg-emerald-950/30",
+                          isNotWorked &&
+                            "border-rose-200 bg-rose-50/70 dark:border-rose-900/60 dark:bg-rose-950/30",
+                          isPending &&
+                            "border-amber-300 bg-amber-50/80 dark:border-amber-800/70 dark:bg-amber-950/40",
+                          !isWorked && !isNotWorked && !isPending && "border-border/60 bg-card/60 opacity-60",
+                          day.isSunday && "bg-rose-500/[0.04]",
+                        )}
+                      >
+                        {/* Day Number & Status Symbol */}
+                        <div className="flex w-full items-center justify-between gap-0.5">
+                          <span
+                            className={cn(
+                              "text-[10px] font-medium leading-none truncate",
+                              day.isSunday
+                                ? "font-bold text-rose-600 dark:text-rose-400"
+                                : "text-muted-foreground",
+                            )}
+                          >
+                            {day.dayNumber}
+                            {showMonthTag && (
+                              <span className="ml-0.5 text-[8px] font-normal opacity-80">
+                                {day.monthShort}
+                              </span>
+                            )}
+                          </span>
+
+                          {isWorked ? (
+                            <span className="font-extrabold text-[12px] text-emerald-700 dark:text-emerald-400 leading-none">
+                              X
+                            </span>
+                          ) : isNotWorked ? (
+                            <span className="font-extrabold text-[12px] text-rose-600 dark:text-rose-400 leading-none">
+                              A
+                            </span>
+                          ) : isPending ? (
+                            <span className="font-extrabold text-[12px] text-amber-600 dark:text-amber-400 leading-none">
+                              ?
+                            </span>
+                          ) : (
+                            <span className="text-[11px] text-muted-foreground/40 leading-none">
+                              —
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Monetary Indicators: Earned & Cash Collected */}
+                        <div className="mt-1 flex w-full flex-col items-center justify-end text-[9px] sm:text-[10px] leading-tight">
+                          {isWorked && day.earnedPaise > 0 && (
+                            <span className="font-semibold text-foreground/90">
+                              ₹{Math.round(day.earnedPaise / 100)}
+                            </span>
+                          )}
+                          {hasCash && (
+                            <span className="font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-100/80 dark:bg-emerald-900/60 rounded px-1 mt-0.5 whitespace-nowrap">
+                              💵₹{Math.round(day.cashCollectedPaise / 100)}
+                            </span>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </CardContent>
             </Card>
           );
         })}
@@ -516,7 +671,148 @@ export function AttendanceStreakView({
         )}
       </div>
 
-      {/* DETAIL INSPECTION DRAWER */}
+      {/* SINGLE-DAY CELL INSPECTION DRAWER */}
+      <Sheet open={!!selectedCell} onOpenChange={(open) => !open && setSelectedCell(null)}>
+        <SheetContent side="bottom" className="max-h-[85vh] overflow-y-auto sm:max-w-md sm:mx-auto sm:rounded-t-xl">
+          {selectedCell && (
+            <div className="space-y-4">
+              <SheetHeader className="text-left border-b pb-3">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <SheetTitle className="text-base font-bold flex items-center gap-2">
+                      <span>{selectedCell.row.worker.full_name}</span>
+                      <Badge variant="outline" className="font-mono text-xs">
+                        {selectedCell.row.worker.worker_code}
+                      </Badge>
+                    </SheetTitle>
+                    <SheetDescription className="text-xs text-muted-foreground mt-0.5">
+                      {formatDate(selectedCell.day.date)} ({selectedCell.day.dayName})
+                    </SheetDescription>
+                  </div>
+                  <Link
+                    to="/app/workers/$workerId"
+                    params={{ workerId: selectedCell.row.worker.id }}
+                    className="inline-flex items-center gap-1 text-xs text-primary font-medium hover:underline"
+                  >
+                    <span>{t("Profile")}</span>
+                    <ExternalLink className="h-3 w-3" />
+                  </Link>
+                </div>
+              </SheetHeader>
+
+              {/* Status & Daily Financial Breakdown */}
+              <div className="grid grid-cols-2 gap-3">
+                <div className="rounded-lg border p-3 bg-muted/20">
+                  <span className="text-[11px] font-medium text-muted-foreground block">
+                    {t("Attendance")}
+                  </span>
+                  <div className="mt-1 flex items-center gap-1.5">
+                    {selectedCell.day.status === "worked" ? (
+                      <Badge className="bg-emerald-600 hover:bg-emerald-600 text-white gap-1 text-xs font-semibold">
+                        <Check className="h-3 w-3" />
+                        {t("Present (Worked)")}
+                      </Badge>
+                    ) : selectedCell.day.status === "not_worked" ? (
+                      <Badge variant="destructive" className="gap-1 text-xs font-semibold">
+                        {t("Absent (Not worked)")}
+                      </Badge>
+                    ) : selectedCell.day.status === "pending" ? (
+                      <Badge
+                        variant="outline"
+                        className="border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300 text-xs font-semibold"
+                      >
+                        {t("Pending Entry")}
+                      </Badge>
+                    ) : (
+                      <Badge variant="outline" className="text-xs">
+                        {t("Off / Inactive")}
+                      </Badge>
+                    )}
+                  </div>
+                </div>
+
+                <div className="rounded-lg border p-3 bg-muted/20">
+                  <span className="text-[11px] font-medium text-muted-foreground block">
+                    {t("Daily commission")}
+                  </span>
+                  <span className="mt-1 text-lg font-bold block text-foreground">
+                    {formatINR(selectedCell.day.earnedPaise)}
+                  </span>
+                </div>
+              </div>
+
+              {/* Cash Collections Breakdown */}
+              <div className="rounded-lg border p-3 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold flex items-center gap-1 text-foreground">
+                    <span>💵</span>
+                    <span>{t("Cash Collected")}</span>
+                  </span>
+                  <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                    {formatINR(selectedCell.day.cashCollectedPaise)}
+                  </span>
+                </div>
+
+                {selectedCell.day.receipts.length > 0 ? (
+                  <div className="space-y-1.5 pt-1 border-t text-xs">
+                    {selectedCell.day.receipts.map((rcpt) => (
+                      <div
+                        key={rcpt.id}
+                        className="flex items-center justify-between rounded bg-muted/40 px-2 py-1.5"
+                      >
+                        <div className="flex items-center gap-1.5">
+                          <Receipt className="h-3.5 w-3.5 text-muted-foreground" />
+                          <Link
+                            to="/app/receipts/$paymentId"
+                            params={{ paymentId: rcpt.id }}
+                            className="font-mono text-primary hover:underline font-medium"
+                          >
+                            {rcpt.receiptNo}
+                          </Link>
+                          <Badge variant="outline" className="text-[10px] uppercase">
+                            {t(rcpt.method)}
+                          </Badge>
+                        </div>
+                        <span className="font-semibold">{formatINR(rcpt.amountPaise)}</span>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-muted-foreground pt-1 border-t">
+                    {t("No cash collected on this day")}
+                  </p>
+                )}
+              </div>
+
+              {/* Actions */}
+              <div className="flex gap-2 pt-1">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className="flex-1 text-xs"
+                  onClick={() => {
+                    const row = selectedCell.row;
+                    setSelectedCell(null);
+                    setSelectedWorker(row);
+                  }}
+                >
+                  {t("Shift Log for this Period")}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="flex-1 text-xs"
+                  onClick={() => setSelectedCell(null)}
+                >
+                  {t("Close")}
+                </Button>
+              </div>
+            </div>
+          )}
+        </SheetContent>
+      </Sheet>
+
+      {/* WORKER PERIOD DETAIL INSPECTION DRAWER */}
       <Sheet open={!!selectedWorker} onOpenChange={(open) => !open && setSelectedWorker(null)}>
         <SheetContent side="bottom" className="max-h-[85vh] overflow-y-auto sm:max-w-md sm:mx-auto sm:rounded-t-xl">
           {selectedWorker && (
@@ -615,11 +911,18 @@ export function AttendanceStreakView({
                         </div>
                       </div>
 
-                      {d.earnedPaise > 0 && (
-                        <div className="font-semibold text-foreground">
-                          {formatINR(d.earnedPaise)}
-                        </div>
-                      )}
+                      <div className="flex items-center gap-2">
+                        {d.cashCollectedPaise > 0 && (
+                          <span className="font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-100/80 dark:bg-emerald-900/60 rounded px-1.5 py-0.5 text-[11px]">
+                            💵 {formatINR(d.cashCollectedPaise)}
+                          </span>
+                        )}
+                        {d.earnedPaise > 0 && (
+                          <div className="font-semibold text-foreground">
+                            {formatINR(d.earnedPaise)}
+                          </div>
+                        )}
+                      </div>
                     </div>
                   ))}
                 </div>

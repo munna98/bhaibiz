@@ -97,7 +97,12 @@ describe("ReportsPage component loading", () => {
     });
 
     const today = new Date().toISOString().slice(0, 10);
+    const month = today.slice(0, 7);
+    const [y, m] = month.split("-").map(Number);
+    const lastDay = y && m ? new Date(Date.UTC(y, m, 0)).getUTCDate() : 30;
+    const monthEndISO = `${month}-${String(lastDay).padStart(2, "0")}`;
     qc.setQueryData(["reports", "c1", today], mockReportData);
+    qc.setQueryData(["reports", "c1", monthEndISO], mockReportData);
     qc.setQueryData(["accommodations", "c1"], [{ id: "acc1", name: "Camp Alpha" }]);
 
     vi.spyOn(Route, "useSearch").mockReturnValue({
@@ -108,8 +113,8 @@ describe("ReportsPage component loading", () => {
       worker: "",
       only_due: "",
       accommodation: "",
-      month: today.slice(0, 7),
-      view: "cards",
+      month,
+      view: "",
     } as any);
 
     const ReportsComponent = Route.options.component!;
