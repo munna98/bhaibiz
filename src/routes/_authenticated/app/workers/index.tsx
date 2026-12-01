@@ -271,6 +271,11 @@ function WorkersPage() {
                       {w.category ? ` · ${w.category}` : ""}
                       {accName ? ` · ${accName}` : ""}
                     </div>
+                    {(w.monthly_rent_paise ?? 0) > 0 && (
+                      <div className="truncate text-[11px] text-muted-foreground mt-0.5">
+                        {t("Room rent")}: {formatINR(w.monthly_rent_paise)}/{t("mo")}
+                      </div>
+                    )}
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <div className="text-right">
