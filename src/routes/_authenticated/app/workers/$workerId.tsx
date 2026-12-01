@@ -80,6 +80,14 @@ function Profile({ worker }: { worker: Worker }) {
   const { data: allAgreements } = useSuspenseQuery(agreementsQuery(cid));
   const accQuery = useQuery(accommodationsQuery(cid));
   const acc = accQuery.data?.find((a) => a.id === worker.accommodation_id);
+  const statusHistory = useQuery({
+    ...statusHistoryQuery(worker.id),
+    enabled: worker.status === "inactive",
+  });
+  const inactiveFrom =
+    worker.status === "inactive"
+      ? statusHistory.data?.find((h) => h.status === "inactive")?.effective_date ?? null
+      : null;
   const agreements = allAgreements.filter((a) => a.worker_id === worker.id);
   const today = todayISO();
   const rate = rateOn(agreements, today);
@@ -163,6 +171,11 @@ function Profile({ worker }: { worker: Worker }) {
               <div className="text-xs text-muted-foreground mt-0.5">
                 {worker.category ? `${worker.category} · ` : ""}{t("Joined")} {formatDate(worker.joining_date)}
               </div>
+              {worker.status === "inactive" && inactiveFrom && (
+                <div className="text-xs font-medium text-destructive mt-0.5">
+                  {t("Inactive from")} {formatDate(inactiveFrom)}
+                </div>
+              )}
               {acc && (
                 <span className="mt-1 inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
                   <Building2 className="h-3 w-3" />
@@ -185,6 +198,9 @@ function Profile({ worker }: { worker: Worker }) {
             </div>
             <div className="text-sm text-muted-foreground">
               {worker.worker_code}{worker.category ? ` · ${worker.category}` : ""} · {t("Joined")} {formatDate(worker.joining_date)}
+              {worker.status === "inactive" && inactiveFrom && (
+                <span className="font-medium text-destructive"> · {t("Inactive from")} {formatDate(inactiveFrom)}</span>
+              )}
             </div>
             <a href={`tel:${worker.mobile}`} className="mt-1 inline-flex items-center gap-1 text-sm text-primary">
               <Phone className="h-3.5 w-3.5" /> {worker.mobile}
@@ -256,7 +272,7 @@ function Profile({ worker }: { worker: Worker }) {
           <TabsTrigger value="rates" className="text-xs sm:text-sm">{t("Rate history")}</TabsTrigger>
           <TabsTrigger value="status" className="text-xs sm:text-sm">{t("Status history")}</TabsTrigger>
         </TabsList>
-        <TabsContent value="details"><Details worker={worker} /></TabsContent>
+        <TabsContent value="details"><Details worker={worker} inactiveFrom={inactiveFrom} /></TabsContent>
         <TabsContent value="ledger"><WorkerLedger workerId={worker.id} companyId={cid} role={active.role} /></TabsContent>
         <TabsContent value="rent">
           <WorkerRent
@@ -297,7 +313,7 @@ function Row({ label, value }: { label: string; value: string | null | undefined
   );
 }
 
-function Details({ worker }: { worker: Worker }) {
+function Details({ worker, inactiveFrom }: { worker: Worker; inactiveFrom: string | null }) {
   const t = useT();
   const accQuery = useQuery(accommodationsQuery(worker.company_id));
   const acc = accQuery.data?.find((a) => a.id === worker.accommodation_id);
@@ -312,6 +328,9 @@ function Details({ worker }: { worker: Worker }) {
       <Row label="Work type" value={worker.category} />
       <Row label="Emergency contact" value={[worker.emergency_name, worker.emergency_phone].filter(Boolean).join(" · ")} />
       <Row label="Joining date" value={formatDate(worker.joining_date)} />
+      {worker.status === "inactive" && inactiveFrom && (
+        <Row label="Inactive from" value={formatDate(inactiveFrom)} />
+      )}
       <Row label="Opening balance owed" value={formatINR(worker.opening_balance_paise ?? 0)} />
       <Row
         label="Monthly room rent"

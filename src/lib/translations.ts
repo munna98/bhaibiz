@@ -303,4 +303,5 @@ export const ml: Record<string, string> = {
   "Show all workers":"എല്ലാ തൊഴിലാളികളെയും കാണിക്കുക",
   "No workers match the selected filter.":"തിരഞ്ഞെടുത്ത ഫിൽട്ടറിന് അനുയോജ്യമായ തൊഴിലാളികളില്ല.",
   "Back to attendance":"ഹാജർ പേജിലേക്ക് മടങ്ങുക",
+  "Inactive from":"നിഷ്ക്രിയമായത് മുതൽ",
 };
