@@ -28,6 +28,7 @@ import {
   Coins,
   Check,
   Receipt,
+  Banknote,
 } from "lucide-react";
 
 interface AttendanceStreakViewProps {
@@ -48,6 +49,8 @@ export type WorkerStreakDay = {
   isSunday: boolean;
   status: "worked" | "not_worked" | "pending" | "not_active";
   earnedPaise: number;
+  paymentStatus: "paid" | "partial" | "unpaid" | "none";
+  paidForDayPaise: number;
   cashCollectedPaise: number;
   otherCollectedPaise: number;
   totalCollectedPaise: number;
@@ -166,6 +169,55 @@ export function AttendanceStreakView({
       let totalCashCollectedPaise = 0;
       let totalCollectedPaise = 0;
 
+      // Calculate unpaid commission days & per-day settlement via FIFO allocation
+      const paidPaise = data.payments
+        .filter((p) => p.worker_id === w.id && p.paid_on <= to && !p.voided_at)
+        .reduce((s, p) => s + p.amount_paise, 0);
+      const adjustedPaise = data.adjustments
+        .filter((a) => a.worker_id === w.id && a.on_date <= to)
+        .reduce((s, a) => s + (a.kind === "debit" ? -a.amount_paise : a.amount_paise), 0);
+      const openingPaise = w.opening_balance_paise ?? 0;
+
+      const totalEarnedAll = data.commission
+        .filter((c) => c.worker_id === w.id && c.work_date <= to)
+        .reduce((s, c) => s + c.amount_paise, 0);
+
+      const netDuePaise = Math.max(0, openingPaise + totalEarnedAll - paidPaise - adjustedPaise);
+
+      // FIFO allocation across all worked shifts up to 'to'
+      const allWorkedDates = data.attendance
+        .filter((a) => a.worker_id === w.id && a.status === "worked" && a.work_date <= to)
+        .map((a) => a.work_date)
+        .sort();
+
+      let availableCredit = Math.max(0, paidPaise + adjustedPaise - openingPaise);
+      let unpaidDaysCount = 0;
+      const paymentStatusByDate = new Map<string, "paid" | "partial" | "unpaid">();
+      const paidForDayByDate = new Map<string, number>();
+
+      for (const wDate of allWorkedDates) {
+        const comm = commissionMap.get(`${w.id}:${wDate}`) ?? 0;
+        if (comm <= 0) continue;
+        if (availableCredit >= comm) {
+          paymentStatusByDate.set(wDate, "paid");
+          paidForDayByDate.set(wDate, comm);
+          availableCredit -= comm;
+        } else if (availableCredit > 0) {
+          paymentStatusByDate.set(wDate, "partial");
+          paidForDayByDate.set(wDate, availableCredit);
+          if (wDate >= from && wDate <= to) {
+            unpaidDaysCount++;
+          }
+          availableCredit = 0;
+        } else {
+          paymentStatusByDate.set(wDate, "unpaid");
+          paidForDayByDate.set(wDate, 0);
+          if (wDate >= from && wDate <= to) {
+            unpaidDaysCount++;
+          }
+        }
+      }
+
       const days: WorkerStreakDay[] = [];
 
       for (const item of dateList) {
@@ -213,6 +265,12 @@ export function AttendanceStreakView({
           tempStreak = 0;
         }
 
+        const paymentStatus: WorkerStreakDay["paymentStatus"] =
+          dayStatus === "worked" && earned > 0
+            ? (paymentStatusByDate.get(item.date) ?? "unpaid")
+            : "none";
+        const paidForDayPaise = dayStatus === "worked" ? (paidForDayByDate.get(item.date) ?? 0) : 0;
+
         days.push({
           date: item.date,
           dayNumber: item.dayNumber,
@@ -221,6 +279,8 @@ export function AttendanceStreakView({
           isSunday: item.isSunday,
           status: dayStatus,
           earnedPaise: earned,
+          paymentStatus,
+          paidForDayPaise,
           cashCollectedPaise,
           otherCollectedPaise,
           totalCollectedPaise: cashCollectedPaise + otherCollectedPaise,
@@ -232,43 +292,6 @@ export function AttendanceStreakView({
       const scheduledTotal = totalWorked + totalAbsent;
       const attendanceRate =
         scheduledTotal > 0 ? Math.round((totalWorked / scheduledTotal) * 100) : 0;
-
-      // Calculate unpaid commission days via FIFO allocation
-      const paidPaise = data.payments
-        .filter((p) => p.worker_id === w.id && p.paid_on <= to && !p.voided_at)
-        .reduce((s, p) => s + p.amount_paise, 0);
-      const adjustedPaise = data.adjustments
-        .filter((a) => a.worker_id === w.id && a.on_date <= to)
-        .reduce((s, a) => s + (a.kind === "debit" ? -a.amount_paise : a.amount_paise), 0);
-      const openingPaise = w.opening_balance_paise ?? 0;
-
-      const totalEarnedAll = data.commission
-        .filter((c) => c.worker_id === w.id && c.work_date <= to)
-        .reduce((s, c) => s + c.amount_paise, 0);
-
-      const netDuePaise = Math.max(0, openingPaise + totalEarnedAll - paidPaise - adjustedPaise);
-
-      // FIFO allocation across all worked shifts up to 'to'
-      const allWorkedDates = data.attendance
-        .filter((a) => a.worker_id === w.id && a.status === "worked" && a.work_date <= to)
-        .map((a) => a.work_date)
-        .sort();
-
-      let availableCredit = Math.max(0, paidPaise + adjustedPaise - openingPaise);
-      let unpaidDaysCount = 0;
-
-      for (const wDate of allWorkedDates) {
-        const comm = commissionMap.get(`${w.id}:${wDate}`) ?? 0;
-        if (comm <= 0) continue;
-        if (availableCredit >= comm) {
-          availableCredit -= comm;
-        } else {
-          if (wDate >= from && wDate <= to) {
-            unpaidDaysCount++;
-          }
-          availableCredit = 0;
-        }
-      }
 
       result.push({
         worker: w,
@@ -424,8 +447,20 @@ export function AttendanceStreakView({
             <span>{t("Sunday")}</span>
           </div>
           <div className="flex items-center gap-1">
-            <span className="inline-flex h-4 w-4 items-center justify-center rounded bg-emerald-500/10 text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
-              💵
+            <span className="inline-flex h-4 items-center gap-0.5 rounded border border-emerald-300 bg-emerald-100 px-1 text-[10px] font-semibold text-emerald-800 dark:border-emerald-700 dark:bg-emerald-900/60 dark:text-emerald-200">
+              <Check className="h-2.5 w-2.5" />
+            </span>
+            <span>{t("Paid")}</span>
+          </div>
+          <div className="flex items-center gap-1">
+            <span className="inline-flex h-4 items-center gap-0.5 rounded border border-rose-300 bg-rose-100 px-1 text-[10px] font-semibold text-rose-800 dark:border-rose-700 dark:bg-rose-900/60 dark:text-rose-200">
+              <Clock className="h-2.5 w-2.5" />
+            </span>
+            <span>{t("Unpaid")}</span>
+          </div>
+          <div className="flex items-center gap-1">
+            <span className="inline-flex h-4 items-center justify-center rounded border border-slate-200 bg-slate-100 px-1 text-emerald-700 dark:border-slate-700 dark:bg-slate-800 dark:text-emerald-400">
+              <Banknote className="h-3 w-3" />
             </span>
             <span>{t("Cash Collected")}</span>
           </div>
@@ -526,9 +561,10 @@ export function AttendanceStreakView({
                     {r.totalCashCollectedPaise > 0 && (
                       <Badge
                         variant="outline"
-                        className="border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 font-medium"
+                        className="border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 font-medium gap-1"
                       >
-                        💵 {formatINR(r.totalCashCollectedPaise)}
+                        <Banknote className="h-3 w-3" />
+                        <span>{formatINR(r.totalCashCollectedPaise)}</span>
                       </Badge>
                     )}
 
@@ -591,7 +627,15 @@ export function AttendanceStreakView({
                         onClick={() => setSelectedCell({ row: r, day })}
                         title={`${formatDate(day.date)}: ${
                           isWorked
-                            ? `Worked (${formatINR(day.earnedPaise)})`
+                            ? `Worked (${formatINR(day.earnedPaise)}${
+                                day.paymentStatus === "paid"
+                                  ? " · Paid"
+                                  : day.paymentStatus === "partial"
+                                  ? " · Partially paid"
+                                  : day.paymentStatus === "unpaid"
+                                  ? " · Unpaid"
+                                  : ""
+                              })`
                             : isNotWorked
                             ? "Absent / Off"
                             : isPending
@@ -652,19 +696,35 @@ export function AttendanceStreakView({
                           )}
                         </div>
 
-                        {/* Monetary Indicators: Fixed slots so Earned (top) & Paid/Cash (bottom) never shift */}
+                        {/* Monetary Indicators: Fixed slots so Earned (top, paid/unpaid) & Cash Collected (bottom) never shift */}
                         <div className="mt-1 flex w-full flex-col items-center gap-0.5 text-[9px] sm:text-[10px] leading-tight">
-                          <div className="flex h-[14px] w-full items-center justify-center">
+                          <div className="flex h-[16px] w-full items-center justify-center">
                             {isWorked && day.earnedPaise > 0 && (
-                              <span className="font-semibold text-foreground/90">
-                                ₹{Math.round(day.earnedPaise / 100)}
+                              <span
+                                className={cn(
+                                  "inline-flex items-center gap-0.5 rounded border px-1 py-px font-semibold whitespace-nowrap",
+                                  day.paymentStatus === "paid" &&
+                                    "border-emerald-300 bg-emerald-100/90 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-900/60 dark:text-emerald-200",
+                                  day.paymentStatus === "partial" &&
+                                    "border-amber-300 bg-amber-100/90 text-amber-800 dark:border-amber-700 dark:bg-amber-900/60 dark:text-amber-200",
+                                  day.paymentStatus === "unpaid" &&
+                                    "border-rose-300 bg-rose-100/90 text-rose-800 dark:border-rose-700 dark:bg-rose-900/60 dark:text-rose-200",
+                                )}
+                              >
+                                {day.paymentStatus === "paid" ? (
+                                  <Check className="h-2.5 w-2.5 shrink-0" />
+                                ) : (
+                                  <Clock className="h-2.5 w-2.5 shrink-0" />
+                                )}
+                                <span>₹{Math.round(day.earnedPaise / 100)}</span>
                               </span>
                             )}
                           </div>
                           <div className="flex h-[16px] w-full items-center justify-center">
                             {hasCash && (
-                              <span className="font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-100/80 dark:bg-emerald-900/60 rounded px-1 whitespace-nowrap">
-                                💵₹{Math.round(day.cashCollectedPaise / 100)}
+                              <span className="inline-flex items-center gap-0.5 rounded border border-slate-200 bg-slate-100/90 px-1 py-px font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-200 whitespace-nowrap">
+                                <Banknote className="h-2.5 w-2.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                                <span>₹{Math.round(day.cashCollectedPaise / 100)}</span>
                               </span>
                             )}
                           </div>
@@ -750,17 +810,46 @@ export function AttendanceStreakView({
                   <span className="text-[11px] font-medium text-muted-foreground block">
                     {t("Daily commission")}
                   </span>
-                  <span className="mt-1 text-lg font-bold block text-foreground">
-                    {formatINR(selectedCell.day.earnedPaise)}
-                  </span>
+                  <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                    <span className="text-lg font-bold text-foreground">
+                      {formatINR(selectedCell.day.earnedPaise)}
+                    </span>
+                    {selectedCell.day.paymentStatus === "paid" && (
+                      <Badge
+                        variant="outline"
+                        className="border-emerald-300 bg-emerald-100 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-900/60 dark:text-emerald-200 gap-0.5 text-[10px]"
+                      >
+                        <Check className="h-2.5 w-2.5" />
+                        {t("Paid")}
+                      </Badge>
+                    )}
+                    {selectedCell.day.paymentStatus === "partial" && (
+                      <Badge
+                        variant="outline"
+                        className="border-amber-300 bg-amber-100 text-amber-800 dark:border-amber-700 dark:bg-amber-900/60 dark:text-amber-200 gap-0.5 text-[10px]"
+                      >
+                        <Clock className="h-2.5 w-2.5" />
+                        {t("Partial")}
+                      </Badge>
+                    )}
+                    {selectedCell.day.paymentStatus === "unpaid" && (
+                      <Badge
+                        variant="outline"
+                        className="border-rose-300 bg-rose-100 text-rose-800 dark:border-rose-700 dark:bg-rose-900/60 dark:text-rose-200 gap-0.5 text-[10px]"
+                      >
+                        <Clock className="h-2.5 w-2.5" />
+                        {t("Unpaid")}
+                      </Badge>
+                    )}
+                  </div>
                 </div>
               </div>
 
               {/* Cash Collections Breakdown */}
               <div className="rounded-lg border p-3 space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold flex items-center gap-1 text-foreground">
-                    <span>💵</span>
+                  <span className="text-xs font-semibold flex items-center gap-1.5 text-foreground">
+                    <Banknote className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                     <span>{t("Cash Collected")}</span>
                   </span>
                   <span className="font-bold text-emerald-600 dark:text-emerald-400">
@@ -927,17 +1016,34 @@ export function AttendanceStreakView({
                       </div>
 
                       <div className="flex items-center gap-2 shrink-0">
-                        <div className="min-w-[70px] text-right">
+                        <div className="min-w-[84px] text-right">
                           {d.earnedPaise > 0 && (
-                            <span className="font-semibold text-foreground">
-                              {formatINR(d.earnedPaise)}
+                            <span
+                              className={cn(
+                                "inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[11px] font-semibold",
+                                d.paymentStatus === "paid" &&
+                                  "border-emerald-300 bg-emerald-100/80 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-900/60 dark:text-emerald-200",
+                                d.paymentStatus === "partial" &&
+                                  "border-amber-300 bg-amber-100/80 text-amber-800 dark:border-amber-700 dark:bg-amber-900/60 dark:text-amber-200",
+                                d.paymentStatus === "unpaid" &&
+                                  "border-rose-300 bg-rose-100/80 text-rose-800 dark:border-rose-700 dark:bg-rose-900/60 dark:text-rose-200",
+                                d.paymentStatus === "none" && "border-transparent text-foreground",
+                              )}
+                            >
+                              {d.paymentStatus === "paid" ? (
+                                <Check className="h-3 w-3" />
+                              ) : d.paymentStatus !== "none" ? (
+                                <Clock className="h-3 w-3" />
+                              ) : null}
+                              <span>{formatINR(d.earnedPaise)}</span>
                             </span>
                           )}
                         </div>
-                        <div className="min-w-[76px] text-right">
+                        <div className="min-w-[82px] text-right">
                           {d.cashCollectedPaise > 0 && (
-                            <span className="inline-block font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-100/80 dark:bg-emerald-900/60 rounded px-1.5 py-0.5 text-[11px]">
-                              💵 {formatINR(d.cashCollectedPaise)}
+                            <span className="inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                              <Banknote className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
+                              <span>{formatINR(d.cashCollectedPaise)}</span>
                             </span>
                           )}
                         </div>

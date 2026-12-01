@@ -20,6 +20,7 @@ import {
   ExternalLink,
   Check,
   Receipt,
+  Banknote,
 } from "lucide-react";
 
 interface RegisterReportViewProps {
@@ -191,8 +192,8 @@ export function RegisterReportView({
           <span>{t("Absent (Not worked)")}</span>
         </div>
         <div className="flex items-center gap-1">
-          <span className="inline-flex h-4 w-4 items-center justify-center rounded bg-emerald-500/10 text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
-            💵
+          <span className="inline-flex h-4 items-center justify-center rounded border border-slate-200 bg-slate-100 px-1 text-emerald-700 dark:border-slate-700 dark:bg-slate-800 dark:text-emerald-400">
+            <Banknote className="h-3 w-3" />
           </span>
           <span>{t("Cash Collected")}</span>
         </div>
@@ -335,8 +336,9 @@ export function RegisterReportView({
 
                             {/* Cash Collected Indicator */}
                             {hasCash && (
-                              <div className="mt-0.5 text-[9px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-100/90 dark:bg-emerald-950 px-0.5 rounded leading-tight whitespace-nowrap">
-                                💵₹{Math.round(day.cashCollectedPaise / 100)}
+                              <div className="mt-0.5 inline-flex items-center gap-0.5 text-[9px] font-semibold text-slate-700 dark:text-slate-200 bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 px-1 rounded leading-tight whitespace-nowrap">
+                                <Banknote className="h-2.5 w-2.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                                <span>₹{Math.round(day.cashCollectedPaise / 100)}</span>
                               </div>
                             )}
                           </div>
@@ -391,8 +393,9 @@ export function RegisterReportView({
                         </div>
                       )}
                       {s.totalCashCollectedPaise > 0 && (
-                        <div className="font-bold text-emerald-700 dark:text-emerald-300">
-                          💵₹{Math.round(s.totalCashCollectedPaise / 100)}
+                        <div className="inline-flex items-center justify-center gap-0.5 font-bold text-emerald-700 dark:text-emerald-300">
+                          <Banknote className="h-2.5 w-2.5 shrink-0" />
+                          <span>₹{Math.round(s.totalCashCollectedPaise / 100)}</span>
                         </div>
                       )}
                     </td>
@@ -486,8 +489,8 @@ export function RegisterReportView({
               {/* Cash Collections Breakdown */}
               <div className="rounded-lg border p-3 space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold flex items-center gap-1 text-foreground">
-                    <span>💵</span>
+                  <span className="text-xs font-semibold flex items-center gap-1.5 text-foreground">
+                    <Banknote className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                     <span>{t("Cash Collected")}</span>
                   </span>
                   <span className="font-bold text-emerald-600 dark:text-emerald-400">

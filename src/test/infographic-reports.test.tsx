@@ -118,15 +118,17 @@ describe("Infographic Report Components", () => {
     // Check attendance rate badge (2 worked / 3 marked = 67%)
     expect(screen.getByText(/2 \/ 3 \(67%\)/)).toBeInTheDocument();
 
-    // Check calendar weekday headers and Register Book style day squares (earned + cash)
+    // Check calendar weekday headers and Register Book style day squares (earned + cash + paid/partial/unpaid)
     expect(screen.getByText("Su")).toBeInTheDocument();
     expect(screen.getAllByText("₹250").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("💵₹200").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("₹200").length).toBeGreaterThan(0);
+    expect(screen.getByTitle(/01-11-2026.*Paid/)).toBeInTheDocument();
 
-    // Clicking a day square opens the single-day inspection drawer with receipts
-    const nov2Square = screen.getByTitle(/02-11-2026.*Cash/);
+    // Clicking a day square opens the single-day inspection drawer with receipts & settlement badge
+    const nov2Square = screen.getByTitle(/02-11-2026.*Partially paid.*Cash/);
     fireEvent.click(nov2Square);
     expect(screen.getByText("Daily commission")).toBeInTheDocument();
+    expect(screen.getByText("Partial")).toBeInTheDocument();
     expect(screen.getByText("RCPT-2026-0001")).toBeInTheDocument();
 
     // Close day drawer and open full period details drawer

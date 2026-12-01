@@ -81,7 +81,6 @@ describe("RegisterReportView component", () => {
     expect(screen.getAllByText("X").length).toBeGreaterThan(0);
     expect(screen.getAllByText("A").length).toBeGreaterThan(0);
     expect(screen.getAllByText("₹200").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("💵₹200").length).toBeGreaterThan(0);
 
     // Jump to week shortcuts
     expect(screen.getByText("Jump to week:")).toBeInTheDocument();
