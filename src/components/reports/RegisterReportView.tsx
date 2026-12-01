@@ -247,7 +247,7 @@ export function RegisterReportView({
                       style={{ scrollMarginLeft: "230px" }}
                       className={cn(
                         "px-1.5 py-1.5 text-center font-medium border-r min-w-[48px] max-w-[56px] scroll-ml-[230px]",
-                        d.isSunday && "bg-rose-500/10 text-rose-700 dark:text-rose-400 font-bold",
+                        d.isSunday && "bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 font-bold",
                       )}
                     >
                       <div className="text-[11px] font-bold leading-tight">{d.dayNumber}</div>
@@ -307,8 +307,8 @@ export function RegisterReportView({
                           className={cn(
                             "cursor-pointer border-r px-1 py-1.5 text-center transition-colors hover:bg-muted/60",
                             isWorked && "bg-emerald-500/10",
-                            isNotWorked && "bg-rose-500/10",
-                            day.isSunday && "bg-rose-500/[0.04]",
+                            isNotWorked && "bg-rose-500/15",
+                            !isWorked && !isNotWorked && day.isSunday && "bg-indigo-500/[0.05]",
                           )}
                           title={`${day.date}: ${isWorked ? "Present (X)" : isNotWorked ? "Absent (A)" : "—"}`}
                         >
@@ -379,7 +379,7 @@ export function RegisterReportView({
                       key={s.date}
                       className={cn(
                         "px-1 py-1.5 text-center border-r text-[10px]",
-                        s.isSunday && "bg-rose-500/10",
+                        s.isSunday && "bg-indigo-500/10",
                       )}
                     >
                       <div className="font-bold text-emerald-700 dark:text-emerald-400">

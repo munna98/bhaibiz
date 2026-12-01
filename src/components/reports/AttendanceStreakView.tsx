@@ -406,7 +406,7 @@ export function AttendanceStreakView({
             <span>{t("Worked")}</span>
           </div>
           <div className="flex items-center gap-1">
-            <span className="inline-flex h-4 w-4 items-center justify-center rounded border border-rose-200 bg-rose-50 text-[11px] font-bold text-rose-700 dark:border-rose-800 dark:bg-rose-950/80 dark:text-rose-300">
+            <span className="inline-flex h-4 w-4 items-center justify-center rounded border border-rose-300 bg-rose-100/80 text-[11px] font-bold text-rose-700 dark:border-rose-800 dark:bg-rose-950/80 dark:text-rose-300">
               A
             </span>
             <span>{t("Absent")}</span>
@@ -416,6 +416,12 @@ export function AttendanceStreakView({
               ?
             </span>
             <span>{t("Pending")}</span>
+          </div>
+          <div className="flex items-center gap-1">
+            <span className="inline-flex h-4 px-1 items-center justify-center rounded border border-indigo-200 border-t-2 border-t-indigo-500 bg-indigo-50/60 text-[10px] font-bold text-indigo-600 dark:border-indigo-800 dark:border-t-indigo-400 dark:bg-indigo-950/50 dark:text-indigo-400">
+              Sun
+            </span>
+            <span>{t("Sunday")}</span>
           </div>
           <div className="flex items-center gap-1">
             <span className="inline-flex h-4 w-4 items-center justify-center rounded bg-emerald-500/10 text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
@@ -556,7 +562,7 @@ export function AttendanceStreakView({
                         key={day}
                         className={cn(
                           "py-1 font-semibold text-[11px]",
-                          idx === 0 ? "text-rose-600 dark:text-rose-400" : "text-muted-foreground",
+                          idx === 0 ? "text-indigo-600 dark:text-indigo-400" : "text-muted-foreground",
                         )}
                       >
                         {day}
@@ -597,11 +603,16 @@ export function AttendanceStreakView({
                           isWorked &&
                             "border-emerald-200 bg-emerald-50/70 dark:border-emerald-900/60 dark:bg-emerald-950/30",
                           isNotWorked &&
-                            "border-rose-200 bg-rose-50/70 dark:border-rose-900/60 dark:bg-rose-950/30",
+                            "border-rose-300 bg-rose-100/60 dark:border-rose-900/70 dark:bg-rose-950/40",
                           isPending &&
                             "border-amber-300 bg-amber-50/80 dark:border-amber-800/70 dark:bg-amber-950/40",
-                          !isWorked && !isNotWorked && !isPending && "border-border/60 bg-card/60 opacity-60",
-                          day.isSunday && "bg-rose-500/[0.04]",
+                          !isWorked &&
+                            !isNotWorked &&
+                            !isPending &&
+                            (day.isSunday
+                              ? "border-indigo-200/80 bg-indigo-50/40 dark:border-indigo-900/50 dark:bg-indigo-950/20 opacity-80"
+                              : "border-border/60 bg-card/60 opacity-60"),
+                          day.isSunday && "border-t-2 border-t-indigo-500/80 dark:border-t-indigo-400/80",
                         )}
                       >
                         {/* Day Number & Status Symbol */}
@@ -610,7 +621,7 @@ export function AttendanceStreakView({
                             className={cn(
                               "text-[10px] font-medium leading-none truncate",
                               day.isSunday
-                                ? "font-bold text-rose-600 dark:text-rose-400"
+                                ? "font-bold text-indigo-600 dark:text-indigo-400"
                                 : "text-muted-foreground",
                             )}
                           >
