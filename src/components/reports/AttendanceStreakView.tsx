@@ -566,7 +566,7 @@ export function AttendanceStreakView({
                   {/* Blank offset tiles for start of range in calendar mode */}
                   {useCalendarGrid &&
                     Array.from({ length: firstDayOfWeekIndex }).map((_, i) => (
-                      <div key={`offset-${i}`} className="min-h-[46px] rounded bg-muted/10 opacity-30" />
+                      <div key={`offset-${i}`} className="min-h-[56px] sm:min-h-[60px] rounded bg-muted/10 opacity-30" />
                     ))}
 
                   {/* Day Cells */}
@@ -593,7 +593,7 @@ export function AttendanceStreakView({
                             : "Not Active"
                         }${hasCash ? ` · Cash: ${formatINR(day.cashCollectedPaise)}` : ""}`}
                         className={cn(
-                          "relative flex min-h-[48px] sm:min-h-[52px] flex-col items-center justify-between rounded-md border p-1 transition-all hover:ring-2 hover:ring-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary text-left cursor-pointer",
+                          "relative flex min-h-[56px] sm:min-h-[60px] flex-col items-center justify-between rounded-md border p-1 transition-all hover:ring-2 hover:ring-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary text-left cursor-pointer",
                           isWorked &&
                             "border-emerald-200 bg-emerald-50/70 dark:border-emerald-900/60 dark:bg-emerald-950/30",
                           isNotWorked &&
@@ -641,18 +641,22 @@ export function AttendanceStreakView({
                           )}
                         </div>
 
-                        {/* Monetary Indicators: Earned & Cash Collected */}
-                        <div className="mt-1 flex w-full flex-col items-center justify-end text-[9px] sm:text-[10px] leading-tight">
-                          {isWorked && day.earnedPaise > 0 && (
-                            <span className="font-semibold text-foreground/90">
-                              ₹{Math.round(day.earnedPaise / 100)}
-                            </span>
-                          )}
-                          {hasCash && (
-                            <span className="font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-100/80 dark:bg-emerald-900/60 rounded px-1 mt-0.5 whitespace-nowrap">
-                              💵₹{Math.round(day.cashCollectedPaise / 100)}
-                            </span>
-                          )}
+                        {/* Monetary Indicators: Fixed slots so Earned (top) & Paid/Cash (bottom) never shift */}
+                        <div className="mt-1 flex w-full flex-col items-center gap-0.5 text-[9px] sm:text-[10px] leading-tight">
+                          <div className="flex h-[14px] w-full items-center justify-center">
+                            {isWorked && day.earnedPaise > 0 && (
+                              <span className="font-semibold text-foreground/90">
+                                ₹{Math.round(day.earnedPaise / 100)}
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex h-[16px] w-full items-center justify-center">
+                            {hasCash && (
+                              <span className="font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-100/80 dark:bg-emerald-900/60 rounded px-1 whitespace-nowrap">
+                                💵₹{Math.round(day.cashCollectedPaise / 100)}
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </button>
                     );
@@ -911,17 +915,21 @@ export function AttendanceStreakView({
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2">
-                        {d.cashCollectedPaise > 0 && (
-                          <span className="font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-100/80 dark:bg-emerald-900/60 rounded px-1.5 py-0.5 text-[11px]">
-                            💵 {formatINR(d.cashCollectedPaise)}
-                          </span>
-                        )}
-                        {d.earnedPaise > 0 && (
-                          <div className="font-semibold text-foreground">
-                            {formatINR(d.earnedPaise)}
-                          </div>
-                        )}
+                      <div className="flex items-center gap-2 shrink-0">
+                        <div className="min-w-[70px] text-right">
+                          {d.earnedPaise > 0 && (
+                            <span className="font-semibold text-foreground">
+                              {formatINR(d.earnedPaise)}
+                            </span>
+                          )}
+                        </div>
+                        <div className="min-w-[76px] text-right">
+                          {d.cashCollectedPaise > 0 && (
+                            <span className="inline-block font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-100/80 dark:bg-emerald-900/60 rounded px-1.5 py-0.5 text-[11px]">
+                              💵 {formatINR(d.cashCollectedPaise)}
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </div>
                   ))}

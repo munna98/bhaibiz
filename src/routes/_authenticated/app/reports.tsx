@@ -937,39 +937,43 @@ function ReportContent() {
                   >
                     {t("Last 30 Days")}
                   </Button>
-                  <Button
-                    type="button"
-                    variant={isLast7Preset ? "default" : "outline"}
-                    size="sm"
-                    className="h-7 text-xs px-2.5"
-                    onClick={() => {
-                      void navigate({
-                        search: (prev) => ({ ...prev, from: presets.last7Days.from, to: presets.last7Days.to }),
-                        replace: true,
-                      });
-                    }}
-                  >
-                    {t("Last 7 Days")}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant={isTodayPreset ? "default" : "outline"}
-                    size="sm"
-                    className="h-7 text-xs px-2.5"
-                    onClick={() => {
-                      void navigate({
-                        search: (prev) => ({
-                          ...prev,
-                          from: presets.today.from,
-                          to: presets.today.to,
-                          month: presets.thisMonth.month,
-                        }),
-                        replace: true,
-                      });
-                    }}
-                  >
-                    {t("Today")}
-                  </Button>
+                  {kind !== "attendance" && (
+                    <>
+                      <Button
+                        type="button"
+                        variant={isLast7Preset ? "default" : "outline"}
+                        size="sm"
+                        className="h-7 text-xs px-2.5"
+                        onClick={() => {
+                          void navigate({
+                            search: (prev) => ({ ...prev, from: presets.last7Days.from, to: presets.last7Days.to }),
+                            replace: true,
+                          });
+                        }}
+                      >
+                        {t("Last 7 Days")}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant={isTodayPreset ? "default" : "outline"}
+                        size="sm"
+                        className="h-7 text-xs px-2.5"
+                        onClick={() => {
+                          void navigate({
+                            search: (prev) => ({
+                              ...prev,
+                              from: presets.today.from,
+                              to: presets.today.to,
+                              month: presets.thisMonth.month,
+                            }),
+                            replace: true,
+                          });
+                        }}
+                      >
+                        {t("Today")}
+                      </Button>
+                    </>
+                  )}
                 </>
               ) : kind === "register" ? (
                 <>
@@ -1350,39 +1354,43 @@ function ReportContent() {
               >
                 {t("Last 30 Days")}
               </Button>
-              <Button
-                type="button"
-                variant={isLast7Preset ? "default" : "outline"}
-                size="sm"
-                className="h-7 text-xs px-2.5"
-                onClick={() => {
-                  void navigate({
-                    search: (prev) => ({ ...prev, from: presets.last7Days.from, to: presets.last7Days.to }),
-                    replace: true,
-                  });
-                }}
-              >
-                {t("Last 7 Days")}
-              </Button>
-              <Button
-                type="button"
-                variant={isTodayPreset ? "default" : "outline"}
-                size="sm"
-                className="h-7 text-xs px-2.5"
-                onClick={() => {
-                  void navigate({
-                    search: (prev) => ({
-                      ...prev,
-                      from: presets.today.from,
-                      to: presets.today.to,
-                      month: presets.thisMonth.month,
-                    }),
-                    replace: true,
-                  });
-                }}
-              >
-                {t("Today")}
-              </Button>
+              {kind !== "attendance" && (
+                <>
+                  <Button
+                    type="button"
+                    variant={isLast7Preset ? "default" : "outline"}
+                    size="sm"
+                    className="h-7 text-xs px-2.5"
+                    onClick={() => {
+                      void navigate({
+                        search: (prev) => ({ ...prev, from: presets.last7Days.from, to: presets.last7Days.to }),
+                        replace: true,
+                      });
+                    }}
+                  >
+                    {t("Last 7 Days")}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant={isTodayPreset ? "default" : "outline"}
+                    size="sm"
+                    className="h-7 text-xs px-2.5"
+                    onClick={() => {
+                      void navigate({
+                        search: (prev) => ({
+                          ...prev,
+                          from: presets.today.from,
+                          to: presets.today.to,
+                          month: presets.thisMonth.month,
+                        }),
+                        replace: true,
+                      });
+                    }}
+                  >
+                    {t("Today")}
+                  </Button>
+                </>
+              )}
             </>
           ) : kind === "register" ? (
             <>
