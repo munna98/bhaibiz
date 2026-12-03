@@ -178,7 +178,7 @@ describe("TileActionDialog", () => {
     expect(onCollectOther).toHaveBeenCalledTimes(1);
   });
 
-  it("opens custom collect dialog when only older dues remain", () => {
+  it("shows Collect and Other amount buttons even before marking today's attendance when older dues exist", () => {
     const onQuickCollect = vi.fn();
     const onCollectOther = vi.fn();
 
@@ -189,7 +189,7 @@ describe("TileActionDialog", () => {
         worker={{ id: "w1", full_name: "Ramesh Kumar", worker_code: "W001" }}
         photoUrl={null}
         dateLabel="03 Dec 2026"
-        mark="not_worked"
+        mark="pending"
         due={100000}
         dayDue={0}
         canCollect
@@ -201,10 +201,13 @@ describe("TileActionDialog", () => {
       />,
     );
 
-    expect(screen.queryByRole("button", { name: "Other amount" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Other amount" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Collect ₹1,000/i }));
+    expect(onQuickCollect).toHaveBeenCalledWith(100000);
+    expect(onCollectOther).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Other amount" }));
     expect(onCollectOther).toHaveBeenCalledTimes(1);
-    expect(onQuickCollect).not.toHaveBeenCalled();
   });
 });
 

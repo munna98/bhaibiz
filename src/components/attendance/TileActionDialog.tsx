@@ -67,8 +67,8 @@ export function TileActionDialog({
   if (!worker) return null;
 
   const isBusy = isPending || isCollecting;
-  const hasDayDue = canCollect && dayDue > 0;
-  const hasOlderDueOnly = canCollect && dayDue <= 0 && due > 0;
+  const hasDue = canCollect && due > 0;
+  const quickAmount = dayDue > 0 ? dayDue : due;
 
   return (
     <Dialog open={open} onOpenChange={(next) => !isCollecting && onOpenChange(next)}>
@@ -147,7 +147,7 @@ export function TileActionDialog({
           </Button>
         </div>
 
-        {hasDayDue && (
+        {hasDue && (
           <div className="space-y-1.5">
             <div className="grid grid-cols-2 gap-2">
               <Button
@@ -155,11 +155,11 @@ export function TileActionDialog({
                 variant="secondary"
                 disabled={isBusy}
                 className="h-11 gap-1 border border-primary/30 bg-primary/10 px-2 text-xs font-semibold text-primary hover:bg-primary/15 cursor-pointer"
-                onClick={() => onQuickCollect(dayDue)}
+                onClick={() => onQuickCollect(quickAmount)}
               >
                 <IndianRupee className="h-3.5 w-3.5 shrink-0" />
                 <span className="truncate">
-                  {isCollecting ? t("Saving…") : `${t("Collect")} ${formatINR(dayDue)}`}
+                  {isCollecting ? t("Saving…") : `${t("Collect")} ${formatINR(quickAmount)}`}
                 </span>
               </Button>
               <Button
@@ -172,7 +172,7 @@ export function TileActionDialog({
                 <span className="truncate">{t("Other amount")}</span>
               </Button>
             </div>
-            {due > dayDue && (
+            {dayDue > 0 && due > dayDue && (
               <div className="text-center text-[11px] text-muted-foreground">
                 {t("Total due")}: {formatINR(due)}
               </div>
@@ -180,22 +180,7 @@ export function TileActionDialog({
           </div>
         )}
 
-        {hasOlderDueOnly && (
-          <Button
-            type="button"
-            variant="secondary"
-            disabled={isBusy}
-            className="h-11 w-full gap-1.5 border border-primary/30 bg-primary/10 font-semibold text-primary hover:bg-primary/15 cursor-pointer"
-            onClick={onCollectOther}
-          >
-            <IndianRupee className="h-4 w-4" />
-            <span>
-              {t("Collect")} {formatINR(due)}
-            </span>
-          </Button>
-        )}
-
-        {latestPaymentId && !hasDayDue && !hasOlderDueOnly && (
+        {latestPaymentId && !hasDue && (
           <Button
             type="button"
             variant="outline"
