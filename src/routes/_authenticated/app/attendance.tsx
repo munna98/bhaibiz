@@ -26,12 +26,13 @@ import {
   computeDayPaymentStatus,
   computeTilePaymentChip,
   needsReason,
-  nextTileStatus,
   summarize,
   type AttendanceStatus,
   type Mark,
 } from "@/lib/attendance";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { useActiveMembership } from "../app";
+import { TileActionDialog } from "@/components/attendance/TileActionDialog";
 import { WorkerAvatar } from "@/components/workers/WorkerFields";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -176,9 +177,12 @@ function AttendancePage() {
   useEffect(() => {
     if (search.date && validMoneyDate(search.date, today)) {
       setDate(search.date);
+      setTileWorkerId(null);
     }
   }, [search.date, today]);
+  const isMobile = useIsMobile();
   const [view, setView] = useState<ViewMode>(getInitialView);
+  const effectiveView: ViewMode = isMobile ? view : "list";
   const [q, setQ] = useState("");
   const [accFilter, setAccFilter] = useState<string>(() =>
     getInitialAccFilter(cid, search.accommodation),
@@ -192,6 +196,7 @@ function AttendancePage() {
   const [reason, setReason] = useState("");
   const [bulkTarget, setBulkTarget] = useState<AttendanceStatus | null>(null);
   const [collectFor, setCollectFor] = useState<string | null>(null);
+  const [tileWorkerId, setTileWorkerId] = useState<string | null>(null);
   const qc = useQueryClient();
 
   useEffect(() => {
@@ -203,10 +208,14 @@ function AttendancePage() {
   useEffect(() => {
     const saved = getInitialAccFilter(cid, search.accommodation);
     setAccFilter(saved);
+    setTileWorkerId(null);
   }, [cid, search.accommodation]);
 
   const setViewMode = (mode: ViewMode) => {
     setView(mode);
+    if (mode !== "tile") {
+      setTileWorkerId(null);
+    }
     try {
       window.localStorage.setItem(VIEW_STORAGE_KEY, mode);
     } catch {
@@ -283,6 +292,7 @@ function AttendancePage() {
   const handleDateChange = (newDate: string) => {
     setDate(newDate);
     setStatusFilter("all");
+    setTileWorkerId(null);
   };
   const due = useMemo(
     () => Object.fromEntries((balances.data ?? []).map((b) => [b.worker_id, b.outstanding])),
@@ -381,6 +391,31 @@ function AttendancePage() {
     },
   });
 
+  const quickPay = useMutation({
+    mutationFn: async (v: { workerId: string; amount: number }) => {
+      const { data, error } = await supabase.rpc("record_payment", {
+        _worker: v.workerId,
+        _amount: v.amount,
+        _paid_on: today,
+        _method: "cash",
+        _reference: "",
+      });
+      if (error) throw error;
+      return data as string;
+    },
+    onSuccess: (id) => {
+      invalidateMoney(qc);
+      setTileWorkerId(null);
+      toast.success(t("Payment saved"), {
+        action: {
+          label: t("Receipt"),
+          onClick: () => navigate({ to: "/app/receipts/$paymentId", params: { paymentId: id } }),
+        },
+      });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
   function tap(workerId: string, name: string, status: AttendanceStatus) {
     if (mark.isPending && mark.variables?.workerId === workerId) return;
     const cur = markOf(workerId);
@@ -393,17 +428,10 @@ function AttendancePage() {
     mark.mutate({ workerId, status });
   }
 
-  function toggleTile(workerId: string, name: string) {
+  function handleTileTap(workerId: string) {
     if (!editable) return;
     if (mark.isPending && mark.variables?.workerId === workerId) return;
-    const cur = markOf(workerId);
-    const next = nextTileStatus(cur);
-    if (needsReason(cur, next, date, today)) {
-      setReason("");
-      setAsk({ workerId, name, status: next });
-      return;
-    }
-    mark.mutate({ workerId, status: next });
+    setTileWorkerId(workerId);
   }
 
   return (
@@ -657,40 +685,42 @@ function AttendancePage() {
               </Button>
             </div>
           )}
-          <div
-            className="hidden sm:flex items-center rounded-lg border bg-muted p-0.5 shrink-0"
-            role="group"
-            aria-label={t("View layout")}
-          >
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label={t("List view")}
-              aria-pressed={view === "list"}
-              className={cn(
-                "h-8 w-8 rounded-md p-0",
-                view === "list" && "bg-background text-foreground shadow-sm",
-              )}
-              onClick={() => setViewMode("list")}
+          {isMobile && (
+            <div
+              className="flex items-center rounded-lg border bg-muted p-0.5 shrink-0 ml-auto"
+              role="group"
+              aria-label={t("View layout")}
             >
-              <LayoutList className="h-4 w-4" />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label={t("Tile view")}
-              aria-pressed={view === "tile"}
-              className={cn(
-                "h-8 w-8 rounded-md p-0",
-                view === "tile" && "bg-background text-foreground shadow-sm",
-              )}
-              onClick={() => setViewMode("tile")}
-            >
-              <LayoutGrid className="h-4 w-4" />
-            </Button>
-          </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={t("List view")}
+                aria-pressed={effectiveView === "list"}
+                className={cn(
+                  "h-8 w-8 rounded-md p-0",
+                  effectiveView === "list" && "bg-background text-foreground shadow-sm",
+                )}
+                onClick={() => setViewMode("list")}
+              >
+                <LayoutList className="h-4 w-4" />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={t("Tile view")}
+                aria-pressed={effectiveView === "tile"}
+                className={cn(
+                  "h-8 w-8 rounded-md p-0",
+                  effectiveView === "tile" && "bg-background text-foreground shadow-sm",
+                )}
+                onClick={() => setViewMode("tile")}
+              >
+                <LayoutGrid className="h-4 w-4" />
+              </Button>
+            </div>
+          )}
         </div>
       </div>
 
@@ -715,7 +745,7 @@ function AttendancePage() {
         </div>
       )}
 
-      {view === "list" ? (
+      {effectiveView === "list" ? (
         <ul className="mt-4 divide-y rounded-xl border bg-card">
           {shown.length === 0 && (
             <li className="p-6 text-center text-sm text-muted-foreground">
@@ -896,16 +926,16 @@ function AttendancePage() {
                     role="button"
                     tabIndex={editable && !isMutating ? 0 : undefined}
                     aria-disabled={!editable || isMutating}
-                    onClick={() => toggleTile(w.id, w.full_name)}
+                    onClick={() => handleTileTap(w.id)}
                     onKeyDown={(e) => {
                       if ((e.key === "Enter" || e.key === " ") && e.target === e.currentTarget) {
                         e.preventDefault();
-                        toggleTile(w.id, w.full_name);
+                        handleTileTap(w.id);
                       }
                     }}
                     aria-label={`${w.full_name}: ${t(LABEL[m])}`}
                     className={cn(
-                      "group relative isolate flex flex-col items-center justify-between rounded-xl border-2 p-2 sm:p-2.5 text-center transition-all select-none min-h-[104px] sm:min-h-[112px]",
+                      "group relative isolate flex flex-col items-center justify-between rounded-xl border-2 p-2 sm:p-2.5 text-center transition-all select-none touch-pan-y touch-manipulation min-h-[104px] sm:min-h-[112px]",
                       "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
                       (!editable || isMutating) && "pointer-events-none opacity-60",
                       editable && !isMutating && "cursor-pointer active:scale-[0.97]",
@@ -1066,6 +1096,58 @@ function AttendancePage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {effectiveView === "tile" &&
+        tileWorkerId &&
+        (() => {
+          const w = workers.find((x) => x.id === tileWorkerId);
+          if (!w) return null;
+          const accName = w.accommodation_id
+            ? availableAccommodations.find((a) => a.id === w.accommodation_id)?.name
+            : null;
+          const entry = dailyPayments.data?.entriesByWorker[w.id];
+          const paymentInfo = dailyPayments.data?.paymentsByWorker[w.id];
+          const workerDue = Math.max(0, due[w.id] ?? 0);
+          const dayDue = entry
+            ? Math.min(workerDue, Math.max(0, entry.amount - entry.allocated))
+            : 0;
+          return (
+            <TileActionDialog
+              open
+              onOpenChange={(open) => !open && setTileWorkerId(null)}
+              worker={w}
+              photoUrl={w.photo_path ? (photos.data?.[w.photo_path] ?? null) : null}
+              accommodationName={accName}
+              dateLabel={formatDate(date)}
+              mark={markOf(w.id)}
+              due={workerDue}
+              dayDue={dayDue}
+              canCollect={canRecordPayment(role)}
+              latestPaymentId={paymentInfo?.latestPaymentId}
+              paidOnDate={paymentInfo?.totalPaid ?? 0}
+              isPending={mark.isPending}
+              isCollecting={quickPay.isPending}
+              onMark={(status) => {
+                setTileWorkerId(null);
+                tap(w.id, w.full_name, status);
+              }}
+              onQuickCollect={(amount) => {
+                quickPay.mutate({ workerId: w.id, amount });
+              }}
+              onCollectOther={() => {
+                setTileWorkerId(null);
+                setCollectFor(w.id);
+              }}
+              onViewReceipt={(paymentId) => {
+                setTileWorkerId(null);
+                void navigate({
+                  to: "/app/receipts/$paymentId",
+                  params: { paymentId },
+                });
+              }}
+            />
+          );
+        })()}
 
       {collectFor &&
         (() => {
