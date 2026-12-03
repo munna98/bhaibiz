@@ -1,23 +1,27 @@
 import { useT } from "@/lib/i18n";
-import { createFileRoute, useNavigate, redirect } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Home, Search, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { myMembershipsQuery, pickActive } from "@/lib/company";
-import { formatDate, formatINR, nonNegativeRupeesToPaise, photosQuery, workersQuery } from "@/lib/workers";
+import { myMembershipsQuery, myProfileQuery, pickActive } from "@/lib/company";
+import {
+  accommodationsQuery,
+  filterAccommodationsForRole,
+  operatorAccommodationsQuery,
+} from "@/lib/accommodations";
+import { formatINR, photosQuery, workersQuery } from "@/lib/workers";
 import { balancesQuery, canRecordPayment, invalidateMoney, unpaidDaysQuery } from "@/lib/money";
 import {
   currentPeriod,
-  formatPeriod,
   invalidateRent,
   recentPeriods,
   recordRentPayment,
   workerRentBalancesQuery,
 } from "@/lib/rent";
 import { useActiveMembership } from "../app";
-import { WorkerAvatar, StatusBadge } from "@/components/workers/WorkerFields";
+import { WorkerAvatar } from "@/components/workers/WorkerFields";
 import { AmountForm } from "@/components/money/AmountForm";
 import { DaySelectionCards } from "@/components/money/DaySelectionCards";
 import { useDaySelection } from "@/components/money/useDaySelection";
@@ -47,12 +51,25 @@ export const Route = createFileRoute("/_authenticated/app/collect")({
   }),
   loader: async ({ context }) => {
     const a = pickActive(await context.queryClient.ensureQueryData(myMembershipsQuery()));
-    if (a)
-      await Promise.all([
+    if (a) {
+      const promises: Promise<unknown>[] = [
         context.queryClient.ensureQueryData(workersQuery(a.company_id)),
         context.queryClient.ensureQueryData(balancesQuery(a.company_id)),
         context.queryClient.ensureQueryData(workerRentBalancesQuery(a.company_id)),
-      ]);
+        context.queryClient.ensureQueryData(accommodationsQuery(a.company_id)),
+      ];
+      if (a.role === "operator") {
+        const profile = await context.queryClient.ensureQueryData(myProfileQuery());
+        if (profile?.id) {
+          promises.push(
+            context.queryClient.ensureQueryData(
+              operatorAccommodationsQuery(a.company_id, profile.id),
+            ),
+          );
+        }
+      }
+      await Promise.all(promises);
+    }
   },
   component: CollectPage,
 });
@@ -61,9 +78,38 @@ function CollectPage() {
   const t = useT();
   const { active } = useActiveMembership();
   const cid = active.company_id;
+  const role = active.role;
+  const isOperator = role === "operator";
   const { data: workers } = useSuspenseQuery(workersQuery(cid));
   const { data: balances } = useSuspenseQuery(balancesQuery(cid));
   const { data: rentBalances } = useQuery(workerRentBalancesQuery(cid));
+  const accs = useQuery(accommodationsQuery(cid));
+  const { data: profile } = useQuery({
+    ...myProfileQuery(),
+    enabled: isOperator,
+  });
+  const opAccs = useQuery({
+    ...operatorAccommodationsQuery(cid, isOperator ? profile?.id : undefined),
+    enabled: isOperator && !!profile?.id,
+  });
+
+  const availableAccommodations = useMemo(() => {
+    if (!isOperator) return accs.data ?? [];
+    if (opAccs.data) {
+      return filterAccommodationsForRole(
+        accs.data ?? [],
+        role,
+        opAccs.data.map((oa) => oa.accommodation_id),
+      );
+    }
+    return accs.data ?? [];
+  }, [isOperator, role, accs.data, opAccs.data]);
+
+  const accMap = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const a of availableAccommodations) m.set(a.id, a.name);
+    return m;
+  }, [availableAccommodations]);
 
   const paths = useMemo(
     () => workers.map((w) => w.photo_path).filter((p): p is string => !!p),
@@ -73,7 +119,24 @@ function CollectPage() {
 
   const [mode, setMode] = useState<"commission" | "rent">("commission");
   const [q, setQ] = useState("");
+  const [accFilter, setAccFilter] = useState<string>("all");
   const [sel, setSel] = useState<string | null>(null);
+
+  useEffect(() => {
+    setAccFilter("all");
+    setSel(null);
+  }, [cid]);
+
+  useEffect(() => {
+    if (
+      availableAccommodations.length > 0 &&
+      accFilter !== "all" &&
+      accFilter !== "none" &&
+      !availableAccommodations.some((a) => a.id === accFilter)
+    ) {
+      setAccFilter("all");
+    }
+  }, [availableAccommodations, accFilter]);
 
   const commissionDue = useMemo(
     () => Object.fromEntries(balances.map((b) => [b.worker_id, b.outstanding])),
@@ -90,10 +153,16 @@ function CollectPage() {
 
   const activeDue = mode === "commission" ? commissionDue : rentDue;
 
+  const accFilteredWorkers = useMemo(() => {
+    if (accFilter === "all") return workers;
+    if (accFilter === "none") return workers.filter((w) => !w.accommodation_id);
+    return workers.filter((w) => w.accommodation_id === accFilter);
+  }, [workers, accFilter]);
+
   const s = q.trim().toLowerCase();
   const list = useMemo(
     () =>
-      workers
+      accFilteredWorkers
         .filter(
           (w) =>
             !s ||
@@ -103,7 +172,7 @@ function CollectPage() {
         )
         .filter((w) => s || (activeDue[w.id] ?? 0) > 0 || (mode === "rent" && (w.monthly_rent_paise ?? 0) > 0))
         .sort((a, b) => (activeDue[b.id] ?? 0) - (activeDue[a.id] ?? 0)),
-    [workers, s, activeDue, mode],
+    [accFilteredWorkers, s, activeDue, mode],
   );
 
   const totalDuePaise = useMemo(
@@ -196,22 +265,91 @@ function CollectPage() {
           <div className="text-right">
             <div className="text-[11px] text-muted-foreground">{t("Workers with Dues")}</div>
             <div className="text-base font-bold text-foreground">
-              {workersWithDueCount} / {workers.length}
+              {workersWithDueCount} / {accFilteredWorkers.length}
             </div>
           </div>
         </div>
       </div>
 
-      <div className="relative mt-4">
-        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          placeholder={t("Search name, ID or mobile")}
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          className="pl-9"
-          autoFocus
-        />
+      <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            placeholder={t("Search name, ID or mobile")}
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            className="pl-9"
+            autoFocus
+          />
+        </div>
+        {availableAccommodations.length > 0 && (
+          <div className="hidden sm:block sm:w-52">
+            <Select value={accFilter} onValueChange={setAccFilter}>
+              <SelectTrigger className="w-full" aria-label={t("Accommodation")}>
+                <SelectValue placeholder={t("All accommodations")} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">{t("All accommodations")}</SelectItem>
+                {!isOperator && (
+                  <SelectItem value="none">{t("No accommodation")}</SelectItem>
+                )}
+                {availableAccommodations.map((a) => (
+                  <SelectItem key={a.id} value={a.id}>
+                    <span className="capitalize">{a.name}</span>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
       </div>
+
+      {availableAccommodations.length > 0 && (
+        <div className="mt-2.5 flex sm:hidden items-center gap-1.5 overflow-x-auto no-scrollbar scroll-smooth py-1 px-0.5 -mx-1">
+          <button
+            type="button"
+            onClick={() => setAccFilter("all")}
+            className={cn(
+              "flex shrink-0 items-center gap-1 rounded-full px-3 py-1 text-xs font-medium shadow-2xs transition-all cursor-pointer",
+              accFilter === "all"
+                ? "bg-primary text-primary-foreground font-semibold shadow-xs"
+                : "border bg-card text-muted-foreground hover:bg-muted/50",
+            )}
+          >
+            <span>{t("All accommodations")}</span>
+          </button>
+          {!isOperator && (
+            <button
+              type="button"
+              onClick={() => setAccFilter("none")}
+              className={cn(
+                "flex shrink-0 items-center gap-1 rounded-full px-3 py-1 text-xs font-medium shadow-2xs transition-all cursor-pointer",
+                accFilter === "none"
+                  ? "bg-primary text-primary-foreground font-semibold shadow-xs"
+                  : "border bg-card text-muted-foreground hover:bg-muted/50",
+              )}
+            >
+              <span>{t("No accommodation")}</span>
+            </button>
+          )}
+          {availableAccommodations.map((a) => (
+            <button
+              key={a.id}
+              type="button"
+              onClick={() => setAccFilter(a.id)}
+              className={cn(
+                "flex shrink-0 items-center gap-1 rounded-full px-3 py-1 text-xs font-medium shadow-2xs transition-all cursor-pointer capitalize",
+                accFilter === a.id
+                  ? "bg-primary text-primary-foreground font-semibold shadow-xs"
+                  : "border bg-card text-muted-foreground hover:bg-muted/50",
+              )}
+            >
+              <span>{a.name}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
       {!s && (
         <p className="mt-3 text-xs text-muted-foreground">
           {mode === "commission"
@@ -222,55 +360,76 @@ function CollectPage() {
       <ul className="mt-2 divide-y rounded-xl border bg-card">
         {list.length === 0 && (
           <li className="p-6 text-center text-sm text-muted-foreground">
-            {s ? t("No match.") : mode === "commission" ? t("Nobody owes anything right now.") : t("No workers have rent due right now.")}
+            <div>
+              {s ? t("No match.") : mode === "commission" ? t("Nobody owes anything right now.") : t("No workers have rent due right now.")}
+            </div>
+            {accFilter !== "all" && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="mt-3"
+                onClick={() => setAccFilter("all")}
+              >
+                {t("Show all workers")}
+              </Button>
+            )}
           </li>
         )}
-        {list.map((w) => (
-          <li key={w.id}>
-            <button
-              type="button"
-              className="flex w-full items-center justify-between gap-3 p-3.5 text-left transition-colors hover:bg-muted/40 cursor-pointer"
-              onClick={() => setSel(w.id)}
-            >
-              <WorkerAvatar
-                name={w.full_name}
-                url={w.photo_path ? photos.data?.[w.photo_path] : null}
-                size="sm"
-                className="h-10 w-10 text-xs shrink-0"
-              />
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="truncate font-semibold capitalize text-foreground">{w.full_name}</span>
-                  <Badge variant="outline" className="font-mono text-[10px] shrink-0">
-                    {w.worker_code}
-                  </Badge>
-                  {w.status === "inactive" && (
-                    <Badge variant="destructive" className="text-[9px] uppercase shrink-0">
-                      {t("inactive")}
+        {list.map((w) => {
+          const accName = w.accommodation_id ? accMap.get(w.accommodation_id) : null;
+          return (
+            <li key={w.id}>
+              <button
+                type="button"
+                className="flex w-full items-center justify-between gap-3 p-3.5 text-left transition-colors hover:bg-muted/40 cursor-pointer"
+                onClick={() => setSel(w.id)}
+              >
+                <WorkerAvatar
+                  name={w.full_name}
+                  url={w.photo_path ? photos.data?.[w.photo_path] : null}
+                  size="sm"
+                  className="h-10 w-10 text-xs shrink-0"
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="truncate font-semibold capitalize text-foreground">{w.full_name}</span>
+                    <Badge variant="outline" className="font-mono text-[10px] shrink-0">
+                      {w.worker_code}
                     </Badge>
-                  )}
+                    {accName && (
+                      <Badge variant="secondary" className="text-[9px] shrink-0 capitalize">
+                        {accName}
+                      </Badge>
+                    )}
+                    {w.status === "inactive" && (
+                      <Badge variant="destructive" className="text-[9px] uppercase shrink-0">
+                        {t("inactive")}
+                      </Badge>
+                    )}
+                  </div>
+                  <div className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1.5">
+                    {w.mobile && <span>{w.mobile}</span>}
+                    {mode === "rent" && (w.monthly_rent_paise ?? 0) > 0 && (
+                      <>
+                        <span>·</span>
+                        <span>{formatINR(w.monthly_rent_paise)}/mo</span>
+                      </>
+                    )}
+                  </div>
                 </div>
-                <div className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1.5">
-                  {w.mobile && <span>{w.mobile}</span>}
-                  {mode === "rent" && (w.monthly_rent_paise ?? 0) > 0 && (
-                    <>
-                      <span>·</span>
-                      <span>{formatINR(w.monthly_rent_paise)}/mo</span>
-                    </>
-                  )}
+                <div className="text-right shrink-0">
+                  <div className="text-base font-bold text-primary">
+                    {formatINR(Math.max(0, activeDue[w.id] ?? 0))}
+                  </div>
+                  <span className="text-[10px] font-semibold text-muted-foreground uppercase">
+                    {t("Collect")} ➔
+                  </span>
                 </div>
-              </div>
-              <div className="text-right shrink-0">
-                <div className="text-base font-bold text-primary">
-                  {formatINR(Math.max(0, activeDue[w.id] ?? 0))}
-                </div>
-                <span className="text-[10px] font-semibold text-muted-foreground uppercase">
-                  {t("Collect")} ➔
-                </span>
-              </div>
-            </button>
-          </li>
-        ))}
+              </button>
+            </li>
+          );
+        })}
       </ul>
     </div>
   );
