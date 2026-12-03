@@ -208,13 +208,13 @@ describe("TileActionDialog", () => {
   });
 });
 
-describe("AttendancePage mobile-only Safe Mode tiles and quick cash collect", () => {
+describe("AttendancePage Safe Mode tiles, view switcher, and quick cash collect", () => {
   beforeEach(() => {
     rpcMock.mockClear();
     window.localStorage.clear();
   });
 
-  it("always shows list view on desktop without tile or quick-tap controls", async () => {
+  it("defaults to tile view on desktop and allows switching to list view", async () => {
     setViewportWidth(1024);
     const { Route } = await import("@/routes/_authenticated/app/attendance");
     const AttendancePage = Route.options.component as React.ComponentType;
@@ -228,7 +228,18 @@ describe("AttendancePage mobile-only Safe Mode tiles and quick cash collect", ()
     );
 
     expect(screen.queryByRole("button", { name: "Quick tap" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Tile view" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Tile view" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.getByRole("button", { name: "Ramesh Kumar: Worked" })).toBeInTheDocument();
+
+    // Switch to List view
+    fireEvent.click(screen.getByRole("button", { name: "List view" }));
+    expect(screen.getByRole("button", { name: "List view" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
     expect(screen.queryByRole("button", { name: "Ramesh Kumar: Worked" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Worked" })).toBeInTheDocument();
   });

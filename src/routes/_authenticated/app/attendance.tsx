@@ -30,7 +30,6 @@ import {
   type AttendanceStatus,
   type Mark,
 } from "@/lib/attendance";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { useActiveMembership } from "../app";
 import { TileActionDialog } from "@/components/attendance/TileActionDialog";
 import { WorkerAvatar } from "@/components/workers/WorkerFields";
@@ -180,9 +179,7 @@ function AttendancePage() {
       setTileWorkerId(null);
     }
   }, [search.date, today]);
-  const isMobile = useIsMobile();
   const [view, setView] = useState<ViewMode>(getInitialView);
-  const effectiveView: ViewMode = isMobile ? view : "list";
   const [q, setQ] = useState("");
   const [accFilter, setAccFilter] = useState<string>(() =>
     getInitialAccFilter(cid, search.accommodation),
@@ -685,42 +682,40 @@ function AttendancePage() {
               </Button>
             </div>
           )}
-          {isMobile && (
-            <div
-              className="flex items-center rounded-lg border bg-muted p-0.5 shrink-0 ml-auto"
-              role="group"
-              aria-label={t("View layout")}
+          <div
+            className="flex items-center rounded-lg border bg-muted p-0.5 shrink-0 ml-auto sm:ml-0"
+            role="group"
+            aria-label={t("View layout")}
+          >
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label={t("List view")}
+              aria-pressed={view === "list"}
+              className={cn(
+                "h-8 w-8 rounded-md p-0",
+                view === "list" && "bg-background text-foreground shadow-sm",
+              )}
+              onClick={() => setViewMode("list")}
             >
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label={t("List view")}
-                aria-pressed={effectiveView === "list"}
-                className={cn(
-                  "h-8 w-8 rounded-md p-0",
-                  effectiveView === "list" && "bg-background text-foreground shadow-sm",
-                )}
-                onClick={() => setViewMode("list")}
-              >
-                <LayoutList className="h-4 w-4" />
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label={t("Tile view")}
-                aria-pressed={effectiveView === "tile"}
-                className={cn(
-                  "h-8 w-8 rounded-md p-0",
-                  effectiveView === "tile" && "bg-background text-foreground shadow-sm",
-                )}
-                onClick={() => setViewMode("tile")}
-              >
-                <LayoutGrid className="h-4 w-4" />
-              </Button>
-            </div>
-          )}
+              <LayoutList className="h-4 w-4" />
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label={t("Tile view")}
+              aria-pressed={view === "tile"}
+              className={cn(
+                "h-8 w-8 rounded-md p-0",
+                view === "tile" && "bg-background text-foreground shadow-sm",
+              )}
+              onClick={() => setViewMode("tile")}
+            >
+              <LayoutGrid className="h-4 w-4" />
+            </Button>
+          </div>
         </div>
       </div>
 
@@ -745,7 +740,7 @@ function AttendancePage() {
         </div>
       )}
 
-      {effectiveView === "list" ? (
+      {view === "list" ? (
         <ul className="mt-4 divide-y rounded-xl border bg-card">
           {shown.length === 0 && (
             <li className="p-6 text-center text-sm text-muted-foreground">
@@ -1097,7 +1092,7 @@ function AttendancePage() {
         </AlertDialogContent>
       </AlertDialog>
 
-      {effectiveView === "tile" &&
+      {view === "tile" &&
         tileWorkerId &&
         (() => {
           const w = workers.find((x) => x.id === tileWorkerId);
