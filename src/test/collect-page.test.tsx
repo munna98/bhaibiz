@@ -133,7 +133,7 @@ describe("CollectPage component", () => {
     expect(screen.getByText("Save payment")).toBeDefined();
   });
 
-  it("filters workers and totals by accommodation, unassigned, and resets to all", () => {
+  it("filters workers and totals by accommodation and resets to all", () => {
     const qc = createSeededClient();
 
     const CollectComponent = Route.options.component!;
@@ -143,20 +143,14 @@ describe("CollectPage component", () => {
       </QueryClientProvider>,
     );
 
+    expect(screen.queryByRole("button", { name: "No accommodation" })).toBeNull();
+
     // Filter by Camp Alpha (mobile chip)
     fireEvent.click(screen.getByRole("button", { name: "Camp Alpha" }));
     expect(screen.getByText("Ramesh Kumar")).toBeDefined();
     expect(screen.queryByText("Suresh Babu")).toBeNull();
     expect(screen.queryByText("Arun Das")).toBeNull();
     expect(screen.getAllByText("₹500").length).toBe(2); // banner + worker row
-    expect(screen.getByText("1 / 1")).toBeDefined();
-
-    // Filter by No accommodation
-    fireEvent.click(screen.getByRole("button", { name: "No accommodation" }));
-    expect(screen.getByText("Arun Das")).toBeDefined();
-    expect(screen.queryByText("Ramesh Kumar")).toBeNull();
-    expect(screen.queryByText("Suresh Babu")).toBeNull();
-    expect(screen.getAllByText("₹200").length).toBe(2); // banner + worker row
     expect(screen.getByText("1 / 1")).toBeDefined();
 
     // Filter by empty Camp Gamma and use "Show all workers" reset button

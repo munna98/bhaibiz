@@ -131,7 +131,6 @@ function CollectPage() {
     if (
       availableAccommodations.length > 0 &&
       accFilter !== "all" &&
-      accFilter !== "none" &&
       !availableAccommodations.some((a) => a.id === accFilter)
     ) {
       setAccFilter("all");
@@ -155,7 +154,6 @@ function CollectPage() {
 
   const accFilteredWorkers = useMemo(() => {
     if (accFilter === "all") return workers;
-    if (accFilter === "none") return workers.filter((w) => !w.accommodation_id);
     return workers.filter((w) => w.accommodation_id === accFilter);
   }, [workers, accFilter]);
 
@@ -290,9 +288,6 @@ function CollectPage() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">{t("All accommodations")}</SelectItem>
-                {!isOperator && (
-                  <SelectItem value="none">{t("No accommodation")}</SelectItem>
-                )}
                 {availableAccommodations.map((a) => (
                   <SelectItem key={a.id} value={a.id}>
                     <span className="capitalize">{a.name}</span>
@@ -318,20 +313,6 @@ function CollectPage() {
           >
             <span>{t("All accommodations")}</span>
           </button>
-          {!isOperator && (
-            <button
-              type="button"
-              onClick={() => setAccFilter("none")}
-              className={cn(
-                "flex shrink-0 items-center gap-1 rounded-full px-3 py-1 text-xs font-medium shadow-2xs transition-all cursor-pointer",
-                accFilter === "none"
-                  ? "bg-primary text-primary-foreground font-semibold shadow-xs"
-                  : "border bg-card text-muted-foreground hover:bg-muted/50",
-              )}
-            >
-              <span>{t("No accommodation")}</span>
-            </button>
-          )}
           {availableAccommodations.map((a) => (
             <button
               key={a.id}
