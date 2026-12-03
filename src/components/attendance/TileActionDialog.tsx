@@ -1,11 +1,13 @@
+import { useState } from "react";
 import { Check, IndianRupee, Receipt, X } from "lucide-react";
 import { useT } from "@/lib/i18n";
 import { formatINR } from "@/lib/workers";
-import type { AttendanceStatus, Mark } from "@/lib/attendance";
+import { needsReason, type AttendanceStatus, type Mark } from "@/lib/attendance";
 import { WorkerAvatar } from "@/components/workers/WorkerFields";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 
 const STATUS_LABEL: Record<Mark, string> = {
@@ -20,9 +22,20 @@ export interface TileActionWorker {
   worker_code: string;
 }
 
+export interface TileActionSavePayload {
+  status: AttendanceStatus | null;
+  reason?: string | undefined;
+  collectAmount: number | null;
+}
+
+export interface TileActionCollectOtherPayload {
+  status: AttendanceStatus | null;
+  reason?: string | undefined;
+}
+
 /**
- * Confirmation / quick-action dialog shown when a worker tile is tapped on mobile,
- * preventing accidental attendance toggles while scrolling or tapping payment chips.
+ * Safe-mode worker dialog opened from attendance tiles. Allows selecting attendance
+ * and optionally marking today's/total cash collection together before saving.
  */
 export function TileActionDialog({
   open,
@@ -30,17 +43,18 @@ export function TileActionDialog({
   worker,
   photoUrl,
   accommodationName,
+  date,
+  today,
   dateLabel,
   mark,
   due,
   dayDue,
+  dailyRate = 0,
   canCollect,
   latestPaymentId,
   paidOnDate = 0,
-  isPending,
-  isCollecting = false,
-  onMark,
-  onQuickCollect,
+  isSaving = false,
+  onSave,
   onCollectOther,
   onViewReceipt,
 }: {
@@ -49,29 +63,60 @@ export function TileActionDialog({
   worker: TileActionWorker | null;
   photoUrl: string | null;
   accommodationName?: string | null | undefined;
+  date: string;
+  today: string;
   dateLabel: string;
   mark: Mark;
   due: number;
   dayDue: number;
+  dailyRate?: number | undefined;
   canCollect: boolean;
   latestPaymentId?: string | null | undefined;
   paidOnDate?: number | undefined;
-  isPending: boolean;
-  isCollecting?: boolean | undefined;
-  onMark: (status: AttendanceStatus) => void;
-  onQuickCollect: (amount: number) => void;
-  onCollectOther: () => void;
+  isSaving?: boolean | undefined;
+  onSave: (payload: TileActionSavePayload) => void;
+  onCollectOther: (payload: TileActionCollectOtherPayload) => void;
   onViewReceipt: (paymentId: string) => void;
 }) {
   const t = useT();
+  const [selectedStatus, setSelectedStatus] = useState<Mark>(mark);
+  const [collectSelected, setCollectSelected] = useState(false);
+  const [reason, setReason] = useState("");
+
   if (!worker) return null;
 
-  const isBusy = isPending || isCollecting;
-  const hasDue = canCollect && due > 0;
-  const quickAmount = dayDue > 0 ? dayDue : due;
+  const projectedDayDue =
+    selectedStatus === "worked" ? (mark === "worked" ? dayDue : dailyRate) : 0;
+  const projectedDue =
+    selectedStatus === mark
+      ? due
+      : selectedStatus === "worked"
+        ? due + dailyRate
+        : mark === "worked"
+          ? Math.max(0, due - dayDue)
+          : due;
+
+  const hasDue = canCollect && projectedDue > 0;
+  const quickAmount = projectedDayDue > 0 ? projectedDayDue : projectedDue;
+
+  const statusChanged = selectedStatus !== mark && selectedStatus !== "pending";
+  const nextStatus: AttendanceStatus | null = statusChanged
+    ? (selectedStatus as AttendanceStatus)
+    : null;
+  const requiresReason = nextStatus !== null && needsReason(mark, nextStatus, date, today);
+  const willCollect = hasDue && collectSelected && quickAmount > 0;
+  const canSubmit = (statusChanged || willCollect) && (!requiresReason || reason.trim() !== "");
+
+  const saveLabel = isSaving
+    ? t("Saving…")
+    : statusChanged && willCollect
+      ? t("Save & Collect")
+      : willCollect
+        ? `${t("Collect")} ${formatINR(quickAmount)}`
+        : t("Save");
 
   return (
-    <Dialog open={open} onOpenChange={(next) => !isCollecting && onOpenChange(next)}>
+    <Dialog open={open} onOpenChange={(next) => !isSaving && onOpenChange(next)}>
       <DialogContent className="max-w-sm">
         <DialogHeader>
           <div className="flex items-center gap-3 pr-6 text-left">
@@ -117,12 +162,13 @@ export function TileActionDialog({
           <Button
             type="button"
             variant="outline"
-            disabled={isBusy || mark === "worked"}
-            onClick={() => onMark("worked")}
+            disabled={isSaving}
+            aria-pressed={selectedStatus === "worked"}
+            onClick={() => setSelectedStatus("worked")}
             className={cn(
               "h-14 flex-col gap-1 border-2 font-semibold cursor-pointer",
-              mark === "worked"
-                ? "border-primary bg-primary text-primary-foreground opacity-100 disabled:opacity-100"
+              selectedStatus === "worked"
+                ? "border-primary bg-primary text-primary-foreground hover:bg-primary/95 hover:text-primary-foreground"
                 : "hover:border-primary hover:bg-primary/5 hover:text-primary",
             )}
           >
@@ -133,12 +179,13 @@ export function TileActionDialog({
           <Button
             type="button"
             variant="outline"
-            disabled={isBusy || mark === "not_worked"}
-            onClick={() => onMark("not_worked")}
+            disabled={isSaving}
+            aria-pressed={selectedStatus === "not_worked"}
+            onClick={() => setSelectedStatus("not_worked")}
             className={cn(
               "h-14 flex-col gap-1 border-2 font-semibold cursor-pointer",
-              mark === "not_worked"
-                ? "border-destructive bg-destructive text-destructive-foreground opacity-100 disabled:opacity-100"
+              selectedStatus === "not_worked"
+                ? "border-destructive bg-destructive text-destructive-foreground hover:bg-destructive/95 hover:text-destructive-foreground"
                 : "hover:border-destructive hover:bg-destructive/5 hover:text-destructive",
             )}
           >
@@ -147,34 +194,59 @@ export function TileActionDialog({
           </Button>
         </div>
 
+        {requiresReason && (
+          <Textarea
+            placeholder={t("Reason for the correction")}
+            value={reason}
+            disabled={isSaving}
+            onChange={(e) => setReason(e.target.value)}
+            className="min-h-[68px]"
+          />
+        )}
+
         {hasDue && (
           <div className="space-y-1.5">
             <div className="grid grid-cols-2 gap-2">
               <Button
                 type="button"
-                variant="secondary"
-                disabled={isBusy}
-                className="h-11 gap-1 border border-primary/30 bg-primary/10 px-2 text-xs font-semibold text-primary hover:bg-primary/15 cursor-pointer"
-                onClick={() => onQuickCollect(quickAmount)}
+                variant={willCollect ? "default" : "secondary"}
+                disabled={isSaving}
+                aria-pressed={willCollect}
+                className={cn(
+                  "h-11 gap-1 border px-2 text-xs font-semibold cursor-pointer",
+                  willCollect
+                    ? "border-primary bg-primary text-primary-foreground hover:bg-primary/90 ring-2 ring-primary/25"
+                    : "border-primary/30 bg-primary/10 text-primary hover:bg-primary/15",
+                )}
+                onClick={() => setCollectSelected((v) => !v)}
               >
-                <IndianRupee className="h-3.5 w-3.5 shrink-0" />
+                {willCollect ? (
+                  <Check className="h-3.5 w-3.5 shrink-0" />
+                ) : (
+                  <IndianRupee className="h-3.5 w-3.5 shrink-0" />
+                )}
                 <span className="truncate">
-                  {isCollecting ? t("Saving…") : `${t("Collect")} ${formatINR(quickAmount)}`}
+                  {t("Collect")} {formatINR(quickAmount)}
                 </span>
               </Button>
               <Button
                 type="button"
                 variant="outline"
-                disabled={isBusy}
+                disabled={isSaving || (requiresReason && reason.trim() === "")}
                 className="h-11 px-2 text-xs font-semibold leading-tight cursor-pointer"
-                onClick={onCollectOther}
+                onClick={() =>
+                  onCollectOther({
+                    status: nextStatus,
+                    reason: requiresReason ? reason.trim() : undefined,
+                  })
+                }
               >
                 <span className="truncate">{t("Other amount")}</span>
               </Button>
             </div>
-            {dayDue > 0 && due > dayDue && (
+            {projectedDayDue > 0 && projectedDue > projectedDayDue && (
               <div className="text-center text-[11px] text-muted-foreground">
-                {t("Total due")}: {formatINR(due)}
+                {t("Total due")}: {formatINR(projectedDue)}
               </div>
             )}
           </div>
@@ -184,7 +256,7 @@ export function TileActionDialog({
           <Button
             type="button"
             variant="outline"
-            disabled={isBusy}
+            disabled={isSaving}
             className="h-10 w-full gap-1.5 font-medium cursor-pointer"
             onClick={() => onViewReceipt(latestPaymentId)}
           >
@@ -196,15 +268,31 @@ export function TileActionDialog({
           </Button>
         )}
 
-        <Button
-          type="button"
-          variant="ghost"
-          disabled={isCollecting}
-          className="h-9 w-full text-muted-foreground cursor-pointer"
-          onClick={() => onOpenChange(false)}
-        >
-          {t("Cancel")}
-        </Button>
+        <div className="grid grid-cols-2 gap-2 pt-1">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={isSaving}
+            className="h-10 cursor-pointer"
+            onClick={() => onOpenChange(false)}
+          >
+            {t("Cancel")}
+          </Button>
+          <Button
+            type="button"
+            disabled={isSaving || !canSubmit}
+            className="h-10 font-semibold cursor-pointer"
+            onClick={() =>
+              onSave({
+                status: nextStatus,
+                reason: requiresReason ? reason.trim() : undefined,
+                collectAmount: willCollect ? quickAmount : null,
+              })
+            }
+          >
+            {saveLabel}
+          </Button>
+        </div>
       </DialogContent>
     </Dialog>
   );

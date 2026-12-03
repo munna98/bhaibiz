@@ -61,7 +61,10 @@ function setViewportWidth(width: number) {
   });
 }
 
-function buildSeededQueryClient(today: string) {
+function buildSeededQueryClient(
+  today: string,
+  initialMark: "worked" | "not_worked" | "pending" = "worked",
+) {
   const qc = new QueryClient({
     defaultOptions: {
       queries: {
@@ -86,13 +89,23 @@ function buildSeededQueryClient(today: string) {
       opening_balance_paise: 0,
     },
   ]);
+  qc.setQueryData(["agreements", "c1"], [
+    {
+      id: "ag1",
+      worker_id: "w1",
+      daily_rate_paise: 50000,
+      effective_from: "2026-01-01",
+      note: null,
+      created_at: "2026-01-01T00:00:00Z",
+    },
+  ]);
   qc.setQueryData(["accommodations", "c1"], [
     { id: "a1", company_id: "c1", name: "North Camp", address: null, monthly_rent_paise: 0 },
   ]);
   qc.setQueryData(["my-profile"], { id: "u1", full_name: "Owner" });
   qc.setQueryData(["attendance", "c1", today], {
-    byWorker: { w1: "worked" },
-    earned: 50000,
+    byWorker: initialMark === "pending" ? {} : { w1: initialMark },
+    earned: initialMark === "worked" ? 50000 : 0,
   });
   qc.setQueryData(["reports", "c1", today], {
     workers: [],
@@ -111,30 +124,32 @@ function buildSeededQueryClient(today: string) {
       worker_id: "w1",
       status: "active",
       opening_balance: 0,
-      earned: 150000,
+      earned: initialMark === "worked" ? 150000 : 100000,
       collected: 0,
       adjusted: 0,
-      outstanding: 150000,
+      outstanding: initialMark === "worked" ? 150000 : 100000,
       advance: 0,
     },
   ]);
   qc.setQueryData(["collected", "c1", today], 0);
   qc.setQueryData(["daily-payments", "c1", today], {
-    entriesByWorker: { w1: { id: "ce1", amount: 50000, allocated: 0 } },
+    entriesByWorker:
+      initialMark === "worked" ? { w1: { id: "ce1", amount: 50000, allocated: 0 } } : {},
     paymentsByWorker: {},
   });
   qc.setQueryData(["unpaid-days", "w1"], [
     { id: "ce0", work_date: "2026-11-30", amount: 100000, unpaid: 100000 },
-    { id: "ce1", work_date: today, amount: 50000, unpaid: 50000 },
+    ...(initialMark === "worked"
+      ? [{ id: "ce1", work_date: today, amount: 50000, unpaid: 50000 }]
+      : []),
   ]);
 
   return qc;
 }
 
 describe("TileActionDialog", () => {
-  it("renders day's collect button beside Other amount and fires direct collect or other flow", () => {
-    const onMark = vi.fn();
-    const onQuickCollect = vi.fn();
+  it("lets user mark Worked and toggle today's collection together before clicking Save & Collect", () => {
+    const onSave = vi.fn();
     const onCollectOther = vi.fn();
 
     render(
@@ -144,42 +159,41 @@ describe("TileActionDialog", () => {
         worker={{ id: "w1", full_name: "Ramesh Kumar", worker_code: "W001" }}
         photoUrl={null}
         accommodationName="North Camp"
+        date="2026-12-03"
+        today="2026-12-03"
         dateLabel="03 Dec 2026"
-        mark="worked"
-        due={150000}
-        dayDue={50000}
+        mark="pending"
+        due={0}
+        dayDue={0}
+        dailyRate={50000}
         canCollect
-        isPending={false}
-        onMark={onMark}
-        onQuickCollect={onQuickCollect}
+        onSave={onSave}
         onCollectOther={onCollectOther}
         onViewReceipt={vi.fn()}
       />,
     );
 
-    expect(screen.getByText("Ramesh Kumar")).toBeInTheDocument();
-    expect(screen.getByText("W001")).toBeInTheDocument();
-    expect(screen.getByText("North Camp")).toBeInTheDocument();
-    expect(screen.getByText("Total due: ₹1,500")).toBeInTheDocument();
+    const saveBtn = screen.getByRole("button", { name: "Save" });
+    expect(saveBtn).toBeDisabled();
 
-    const workedBtn = screen.getByRole("button", { name: "Worked" });
-    const notWorkedBtn = screen.getByRole("button", { name: "Not worked" });
-    expect(workedBtn).toBeDisabled();
-    expect(notWorkedBtn).toBeEnabled();
+    // Selecting Worked reveals projected day due (₹500) without closing the dialog
+    fireEvent.click(screen.getByRole("button", { name: "Worked" }));
+    expect(onSave).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
 
-    fireEvent.click(notWorkedBtn);
-    expect(onMark).toHaveBeenCalledWith("not_worked");
-
+    // Toggle today's cash collection and submit both together
     fireEvent.click(screen.getByRole("button", { name: /Collect ₹500/i }));
-    expect(onQuickCollect).toHaveBeenCalledWith(50000);
-    expect(onCollectOther).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Save & Collect" }));
 
-    fireEvent.click(screen.getByRole("button", { name: "Other amount" }));
-    expect(onCollectOther).toHaveBeenCalledTimes(1);
+    expect(onSave).toHaveBeenCalledWith({
+      status: "worked",
+      reason: undefined,
+      collectAmount: 50000,
+    });
   });
 
-  it("shows Collect and Other amount buttons even before marking today's attendance when older dues exist", () => {
-    const onQuickCollect = vi.fn();
+  it("shows Collect and Other amount before marking today's attendance when older dues exist", () => {
+    const onSave = vi.fn();
     const onCollectOther = vi.fn();
 
     render(
@@ -188,30 +202,73 @@ describe("TileActionDialog", () => {
         onOpenChange={vi.fn()}
         worker={{ id: "w1", full_name: "Ramesh Kumar", worker_code: "W001" }}
         photoUrl={null}
+        date="2026-12-03"
+        today="2026-12-03"
         dateLabel="03 Dec 2026"
         mark="pending"
         due={100000}
         dayDue={0}
+        dailyRate={50000}
         canCollect
-        isPending={false}
-        onMark={vi.fn()}
-        onQuickCollect={onQuickCollect}
+        onSave={onSave}
         onCollectOther={onCollectOther}
         onViewReceipt={vi.fn()}
       />,
     );
 
+    expect(screen.getByRole("button", { name: /Collect ₹1,000/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Other amount" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /Collect ₹1,000/i }));
-    expect(onQuickCollect).toHaveBeenCalledWith(100000);
-    expect(onCollectOther).not.toHaveBeenCalled();
 
+    // Selecting Worked updates projected day due to ₹500 and total due to ₹1,500
+    fireEvent.click(screen.getByRole("button", { name: "Worked" }));
+    expect(screen.getByRole("button", { name: /Collect ₹500/i })).toBeInTheDocument();
+    expect(screen.getByText("Total due: ₹1,500")).toBeInTheDocument();
+
+    // Clicking Other amount carries the selected status forward
     fireEvent.click(screen.getByRole("button", { name: "Other amount" }));
-    expect(onCollectOther).toHaveBeenCalledTimes(1);
+    expect(onCollectOther).toHaveBeenCalledWith({ status: "worked", reason: undefined });
+  });
+
+  it("requires a reason inline when changing an already-marked past date", () => {
+    const onSave = vi.fn();
+
+    render(
+      <TileActionDialog
+        open
+        onOpenChange={vi.fn()}
+        worker={{ id: "w1", full_name: "Ramesh Kumar", worker_code: "W001" }}
+        photoUrl={null}
+        date="2026-12-01"
+        today="2026-12-03"
+        dateLabel="01 Dec 2026"
+        mark="worked"
+        due={50000}
+        dayDue={50000}
+        dailyRate={50000}
+        canCollect
+        onSave={onSave}
+        onCollectOther={vi.fn()}
+        onViewReceipt={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Not worked" }));
+    const reasonInput = screen.getByPlaceholderText("Reason for the correction");
+    const saveBtn = screen.getByRole("button", { name: "Save" });
+    expect(saveBtn).toBeDisabled();
+
+    fireEvent.change(reasonInput, { target: { value: "Left early" } });
+    expect(saveBtn).toBeEnabled();
+    fireEvent.click(saveBtn);
+    expect(onSave).toHaveBeenCalledWith({
+      status: "not_worked",
+      reason: "Left early",
+      collectAmount: null,
+    });
   });
 });
 
-describe("AttendancePage Safe Mode tiles, view switcher, and quick cash collect", () => {
+describe("AttendancePage Safe Mode tiles, view switcher, and combined Save & Collect", () => {
   beforeEach(() => {
     rpcMock.mockClear();
     window.localStorage.clear();
@@ -237,7 +294,6 @@ describe("AttendancePage Safe Mode tiles, view switcher, and quick cash collect"
     );
     expect(screen.getByRole("button", { name: "Ramesh Kumar: Worked" })).toBeInTheDocument();
 
-    // Switch to List view
     fireEvent.click(screen.getByRole("button", { name: "List view" }));
     expect(screen.getByRole("button", { name: "List view" })).toHaveAttribute(
       "aria-pressed",
@@ -247,12 +303,12 @@ describe("AttendancePage Safe Mode tiles, view switcher, and quick cash collect"
     expect(screen.getByRole("button", { name: "Worked" })).toBeInTheDocument();
   });
 
-  it("opens Safe Mode dialog on mobile tile tap, collects day due directly, and opens sheet on Other amount", async () => {
+  it("marks attendance and collects cash in one Save & Collect action, or opens sheet on Other amount", async () => {
     setViewportWidth(375);
     const { Route } = await import("@/routes/_authenticated/app/attendance");
     const AttendancePage = Route.options.component as React.ComponentType;
     const today = todayISO();
-    const qc = buildSeededQueryClient(today);
+    const qc = buildSeededQueryClient(today, "pending");
 
     render(
       <QueryClientProvider client={qc}>
@@ -260,18 +316,28 @@ describe("AttendancePage Safe Mode tiles, view switcher, and quick cash collect"
       </QueryClientProvider>,
     );
 
-    expect(screen.queryByRole("button", { name: "Quick tap" })).not.toBeInTheDocument();
-    const tile = screen.getByRole("button", { name: "Ramesh Kumar: Worked" });
+    const tile = screen.getByRole("button", { name: "Ramesh Kumar: Pending" });
 
-    // Tapping tile opens Safe Mode dialog instead of mutating attendance
+    // Tapping tile opens Safe Mode dialog without mutating attendance
     fireEvent.click(tile);
+    expect(rpcMock).not.toHaveBeenCalled();
+
+    // Selecting Worked keeps dialog open and computes today's ₹500 collect button
+    fireEvent.click(screen.getByRole("button", { name: "Worked" }));
     expect(rpcMock).not.toHaveBeenCalled();
     expect(screen.getByRole("dialog")).toBeInTheDocument();
 
-    // Clicking today's collect button records cash payment directly without opening QuickCollectSheet
+    // Select Collect ₹500 and submit both together
     fireEvent.click(screen.getByRole("button", { name: /Collect ₹500/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Save & Collect" }));
+
     await waitFor(() => {
-      expect(rpcMock).toHaveBeenCalledWith("record_payment", {
+      expect(rpcMock).toHaveBeenNthCalledWith(1, "mark_attendance", {
+        _worker: "w1",
+        _date: today,
+        _status: "worked",
+      });
+      expect(rpcMock).toHaveBeenNthCalledWith(2, "record_payment", {
         _worker: "w1",
         _amount: 50000,
         _paid_on: today,
@@ -287,6 +353,8 @@ describe("AttendancePage Safe Mode tiles, view switcher, and quick cash collect"
     // Re-open tile dialog and click Other amount -> opens QuickCollectSheet
     fireEvent.click(tile);
     fireEvent.click(screen.getByRole("button", { name: "Other amount" }));
-    expect(screen.getByRole("button", { name: "Save payment" })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Save payment" })).toBeInTheDocument();
+    });
   });
 });

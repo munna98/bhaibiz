@@ -18,7 +18,16 @@ import {
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { myMembershipsQuery, myProfileQuery, pickActive } from "@/lib/company";
-import { formatDate, formatINR, photosQuery, todayISO, workersQuery } from "@/lib/workers";
+import {
+  agreementsQuery,
+  formatDate,
+  formatINR,
+  photosQuery,
+  rateOn,
+  todayISO,
+  workersQuery,
+  type Agreement,
+} from "@/lib/workers";
 import {
   addDays,
   attendanceOnQuery,
@@ -113,6 +122,7 @@ export const Route = createFileRoute("/_authenticated/app/attendance")({
       const promises: Promise<unknown>[] = [
         context.queryClient.ensureQueryData(workersQuery(active.company_id)),
         context.queryClient.ensureQueryData(accommodationsQuery(active.company_id)),
+        context.queryClient.ensureQueryData(agreementsQuery(active.company_id)),
       ];
       if (active.role === "operator" && profile?.id) {
         promises.push(
@@ -221,6 +231,7 @@ function AttendancePage() {
   };
 
   const { data: workers } = useSuspenseQuery(workersQuery(cid));
+  const agreements = useQuery(agreementsQuery(cid));
   const accs = useQuery(accommodationsQuery(cid));
   const isOperator = role === "operator";
   const { data: profile } = useQuery(myProfileQuery());
@@ -295,6 +306,17 @@ function AttendancePage() {
     () => Object.fromEntries((balances.data ?? []).map((b) => [b.worker_id, b.outstanding])),
     [balances.data],
   );
+  const dailyRateByWorker = useMemo(() => {
+    const byWorker: Record<string, Agreement[]> = {};
+    for (const a of agreements.data ?? []) {
+      (byWorker[a.worker_id] ??= []).push(a);
+    }
+    const rates: Record<string, number> = {};
+    for (const [wid, items] of Object.entries(byWorker)) {
+      rates[wid] = rateOn(items, date) ?? 0;
+    }
+    return rates;
+  }, [agreements.data, date]);
   const marks = att.data?.byWorker ?? {};
   const editable = canEditDate(role, date, today);
 
@@ -388,30 +410,74 @@ function AttendancePage() {
     },
   });
 
-  const quickPay = useMutation({
-    mutationFn: async (v: { workerId: string; amount: number }) => {
-      const { data, error } = await supabase.rpc("record_payment", {
-        _worker: v.workerId,
-        _amount: v.amount,
-        _paid_on: today,
-        _method: "cash",
-        _reference: "",
-      });
-      if (error) throw error;
-      return data as string;
+  const saveTileAction = useMutation({
+    mutationFn: async (v: {
+      workerId: string;
+      status: AttendanceStatus | null;
+      reason?: string | undefined;
+      collectAmount: number | null;
+    }) => {
+      if (v.status) {
+        const { error } = await supabase.rpc("mark_attendance", {
+          _worker: v.workerId,
+          _date: date,
+          _status: v.status,
+          ...(v.reason ? { _reason: v.reason } : {}),
+        });
+        if (error) throw error;
+      }
+      if (v.collectAmount && v.collectAmount > 0) {
+        const { data, error } = await supabase.rpc("record_payment", {
+          _worker: v.workerId,
+          _amount: v.collectAmount,
+          _paid_on: today,
+          _method: "cash",
+          _reference: "",
+        });
+        if (error) {
+          refresh();
+          throw error;
+        }
+        return data as string;
+      }
+      return null;
     },
-    onSuccess: (id) => {
-      invalidateMoney(qc);
+    onSuccess: (paymentId) => {
+      refresh();
       setTileWorkerId(null);
-      toast.success(t("Payment saved"), {
-        action: {
-          label: t("Receipt"),
-          onClick: () => navigate({ to: "/app/receipts/$paymentId", params: { paymentId: id } }),
-        },
-      });
+      if (paymentId) {
+        toast.success(t("Payment saved"), {
+          action: {
+            label: t("Receipt"),
+            onClick: () =>
+              navigate({ to: "/app/receipts/$paymentId", params: { paymentId } }),
+          },
+        });
+      }
     },
     onError: (e: Error) => toast.error(e.message),
   });
+
+  async function handleTileCollectOther(
+    workerId: string,
+    payload: { status: AttendanceStatus | null; reason?: string | undefined },
+  ) {
+    if (payload.status) {
+      try {
+        await saveTileAction.mutateAsync({
+          workerId,
+          status: payload.status,
+          reason: payload.reason,
+          collectAmount: null,
+        });
+      } catch {
+        return;
+      }
+    } else {
+      setTileWorkerId(null);
+    }
+    setCollectFor(workerId);
+  }
 
   function tap(workerId: string, name: string, status: AttendanceStatus) {
     if (mark.isPending && mark.variables?.workerId === workerId) return;
@@ -1108,30 +1174,33 @@ function AttendancePage() {
             : 0;
           return (
             <TileActionDialog
+              key={`${w.id}-${date}`}
               open
               onOpenChange={(open) => !open && setTileWorkerId(null)}
               worker={w}
               photoUrl={w.photo_path ? (photos.data?.[w.photo_path] ?? null) : null}
               accommodationName={accName}
+              date={date}
+              today={today}
               dateLabel={formatDate(date)}
               mark={markOf(w.id)}
               due={workerDue}
               dayDue={dayDue}
+              dailyRate={dailyRateByWorker[w.id] ?? 0}
               canCollect={canRecordPayment(role)}
               latestPaymentId={paymentInfo?.latestPaymentId}
               paidOnDate={paymentInfo?.totalPaid ?? 0}
-              isPending={mark.isPending}
-              isCollecting={quickPay.isPending}
-              onMark={(status) => {
-                setTileWorkerId(null);
-                tap(w.id, w.full_name, status);
+              isSaving={saveTileAction.isPending}
+              onSave={(payload) => {
+                saveTileAction.mutate({
+                  workerId: w.id,
+                  status: payload.status,
+                  reason: payload.reason,
+                  collectAmount: payload.collectAmount,
+                });
               }}
-              onQuickCollect={(amount) => {
-                quickPay.mutate({ workerId: w.id, amount });
-              }}
-              onCollectOther={() => {
-                setTileWorkerId(null);
-                setCollectFor(w.id);
+              onCollectOther={(payload) => {
+                void handleTileCollectOther(w.id, payload);
               }}
               onViewReceipt={(paymentId) => {
                 setTileWorkerId(null);
