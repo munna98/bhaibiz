@@ -106,6 +106,7 @@ function createSeededClient() {
 describe("CollectPage component", () => {
   beforeEach(() => {
     mockRole = "owner";
+    window.localStorage.clear();
   });
 
   it("renders list and allows clicking a worker to open collect form", async () => {
@@ -201,5 +202,62 @@ describe("CollectPage component", () => {
     expect(screen.getByRole("button", { name: "Camp Alpha" })).toBeDefined();
     expect(screen.queryByRole("button", { name: "Camp Beta" })).toBeNull();
     expect(screen.queryByRole("button", { name: "No accommodation" })).toBeNull();
+  });
+
+  it("persists accommodation filter and Room rent mode across navigation/remount", () => {
+    const qc = createSeededClient();
+    const CollectComponent = Route.options.component!;
+
+    const firstMount = render(
+      <QueryClientProvider client={qc}>
+        <CollectComponent />
+      </QueryClientProvider>,
+    );
+
+    // Switch to Room rent mode and select Camp Alpha
+    fireEvent.click(screen.getByRole("button", { name: "Room rent" }));
+    fireEvent.click(screen.getByRole("button", { name: "Camp Alpha" }));
+    expect(screen.getByText("Ramesh Kumar")).toBeDefined();
+    expect(screen.queryByText("Suresh Babu")).toBeNull();
+
+    // Open a worker's rent collect form, then simulate navigating away (e.g. to rent receipt) and back
+    fireEvent.click(screen.getByText("Ramesh Kumar").closest("button")!);
+    expect(screen.getByText("Rent due now")).toBeDefined();
+    firstMount.unmount();
+
+    // Re-mount CollectPage (e.g. clicking "Collect another" on rent receipt or browser Back)
+    render(
+      <QueryClientProvider client={qc}>
+        <CollectComponent />
+      </QueryClientProvider>,
+    );
+
+    expect(screen.getByText("Total Room Rent Dues")).toBeDefined();
+    expect(screen.getByText("Ramesh Kumar")).toBeDefined();
+    expect(screen.queryByText("Suresh Babu")).toBeNull();
+    expect(screen.getByText("1 / 1")).toBeDefined();
+
+    // Clearing filter back to All accommodations persists too
+    fireEvent.click(screen.getByRole("button", { name: "All accommodations" }));
+    expect(screen.getByText("Suresh Babu")).toBeDefined();
+    expect(screen.getByText("1 / 3")).toBeDefined();
+  });
+
+  it("resets persisted accommodation filter if no longer available to an operator", () => {
+    window.localStorage.setItem("bhaibiz.collect-mode.c1", "rent");
+    window.localStorage.setItem("bhaibiz.collect-acc.c1", "acc2"); // Camp Beta, not allocated to operator
+    mockRole = "operator";
+    const qc = createSeededClient();
+    const CollectComponent = Route.options.component!;
+
+    render(
+      <QueryClientProvider client={qc}>
+        <CollectComponent />
+      </QueryClientProvider>,
+    );
+
+    expect(screen.getByText("Total Room Rent Dues")).toBeDefined();
+    expect(screen.getByText("Ramesh Kumar")).toBeDefined();
+    expect(window.localStorage.getItem("bhaibiz.collect-acc.c1")).toBeNull();
   });
 });

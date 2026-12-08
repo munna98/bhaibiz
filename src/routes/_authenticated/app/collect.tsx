@@ -1,7 +1,7 @@
 import { useT } from "@/lib/i18n";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Home, Search, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -74,6 +74,51 @@ export const Route = createFileRoute("/_authenticated/app/collect")({
   component: CollectPage,
 });
 
+const ACC_STORAGE_KEY = "bhaibiz.collect-acc";
+const MODE_STORAGE_KEY = "bhaibiz.collect-mode";
+
+type CollectMode = "commission" | "rent";
+
+function getInitialAccFilter(companyId: string): string {
+  if (typeof window === "undefined") return "all";
+  try {
+    return window.localStorage.getItem(`${ACC_STORAGE_KEY}.${companyId}`) || "all";
+  } catch {
+    return "all";
+  }
+}
+
+function saveAccFilter(companyId: string, value: string) {
+  try {
+    if (value === "all") {
+      window.localStorage.removeItem(`${ACC_STORAGE_KEY}.${companyId}`);
+    } else {
+      window.localStorage.setItem(`${ACC_STORAGE_KEY}.${companyId}`, value);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function getInitialMode(companyId: string): CollectMode {
+  if (typeof window === "undefined") return "commission";
+  try {
+    return window.localStorage.getItem(`${MODE_STORAGE_KEY}.${companyId}`) === "rent"
+      ? "rent"
+      : "commission";
+  } catch {
+    return "commission";
+  }
+}
+
+function saveCollectMode(companyId: string, mode: CollectMode) {
+  try {
+    window.localStorage.setItem(`${MODE_STORAGE_KEY}.${companyId}`, mode);
+  } catch {
+    // ignore storage errors
+  }
+}
+
 function CollectPage() {
   const t = useT();
   const { active } = useActiveMembership();
@@ -117,25 +162,43 @@ function CollectPage() {
   );
   const photos = useQuery(photosQuery(cid, paths));
 
-  const [mode, setMode] = useState<"commission" | "rent">("commission");
+  const [mode, setMode] = useState<CollectMode>(() => getInitialMode(cid));
   const [q, setQ] = useState("");
-  const [accFilter, setAccFilter] = useState<string>("all");
+  const [accFilter, setAccFilter] = useState<string>(() => getInitialAccFilter(cid));
   const [sel, setSel] = useState<string | null>(null);
+  const prevCidRef = useRef(cid);
 
   useEffect(() => {
-    setAccFilter("all");
-    setSel(null);
+    if (prevCidRef.current !== cid) {
+      prevCidRef.current = cid;
+      setMode(getInitialMode(cid));
+      setAccFilter(getInitialAccFilter(cid));
+      setSel(null);
+    }
   }, [cid]);
 
+  const handleModeChange = (nextMode: CollectMode) => {
+    setMode(nextMode);
+    setSel(null);
+    saveCollectMode(cid, nextMode);
+  };
+
+  const handleAccFilterChange = (val: string) => {
+    setAccFilter(val);
+    saveAccFilter(cid, val);
+  };
+
   useEffect(() => {
+    const accsLoaded = accs.isSuccess && (!isOperator || !profile?.id || opAccs.isSuccess);
+    if (!accsLoaded) return;
     if (
-      availableAccommodations.length > 0 &&
       accFilter !== "all" &&
       !availableAccommodations.some((a) => a.id === accFilter)
     ) {
       setAccFilter("all");
+      saveAccFilter(cid, "all");
     }
-  }, [availableAccommodations, accFilter]);
+  }, [accs.isSuccess, isOperator, profile?.id, opAccs.isSuccess, availableAccommodations, accFilter, cid]);
 
   const commissionDue = useMemo(
     () => Object.fromEntries(balances.map((b) => [b.worker_id, b.outstanding])),
@@ -223,10 +286,7 @@ function CollectPage() {
               ? "bg-background text-foreground shadow-xs ring-1 ring-border/50"
               : "text-muted-foreground hover:text-foreground",
           )}
-          onClick={() => {
-            setMode("commission");
-            setSel(null);
-          }}
+          onClick={() => handleModeChange("commission")}
         >
           <Wallet className="h-4 w-4 text-primary" />
           <span>{t("Commission")}</span>
@@ -239,10 +299,7 @@ function CollectPage() {
               ? "bg-background text-foreground shadow-xs ring-1 ring-border/50"
               : "text-muted-foreground hover:text-foreground",
           )}
-          onClick={() => {
-            setMode("rent");
-            setSel(null);
-          }}
+          onClick={() => handleModeChange("rent")}
         >
           <Home className="h-4 w-4 text-primary" />
           <span>{t("Room rent")}</span>
@@ -282,7 +339,7 @@ function CollectPage() {
         </div>
         {availableAccommodations.length > 0 && (
           <div className="hidden sm:block sm:w-52">
-            <Select value={accFilter} onValueChange={setAccFilter}>
+            <Select value={accFilter} onValueChange={handleAccFilterChange}>
               <SelectTrigger className="w-full" aria-label={t("Accommodation")}>
                 <SelectValue placeholder={t("All accommodations")} />
               </SelectTrigger>
@@ -303,7 +360,7 @@ function CollectPage() {
         <div className="mt-2.5 flex sm:hidden items-center gap-1.5 overflow-x-auto no-scrollbar scroll-smooth py-1 px-0.5 -mx-1">
           <button
             type="button"
-            onClick={() => setAccFilter("all")}
+            onClick={() => handleAccFilterChange("all")}
             className={cn(
               "flex shrink-0 items-center gap-1 rounded-full px-3 py-1 text-xs font-medium shadow-2xs transition-all cursor-pointer",
               accFilter === "all"
@@ -317,7 +374,7 @@ function CollectPage() {
             <button
               key={a.id}
               type="button"
-              onClick={() => setAccFilter(a.id)}
+              onClick={() => handleAccFilterChange(a.id)}
               className={cn(
                 "flex shrink-0 items-center gap-1 rounded-full px-3 py-1 text-xs font-medium shadow-2xs transition-all cursor-pointer capitalize",
                 accFilter === a.id
@@ -350,7 +407,7 @@ function CollectPage() {
                 variant="outline"
                 size="sm"
                 className="mt-3"
-                onClick={() => setAccFilter("all")}
+                onClick={() => handleAccFilterChange("all")}
               >
                 {t("Show all workers")}
               </Button>
