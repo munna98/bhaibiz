@@ -129,7 +129,7 @@ export type ReportData = {
 export type ReportRow = { id: string; workerId: string; receiptId?: string; cells: (string | number)[]; amount: number };
 export type ReportResult = { headers: string[]; rows: ReportRow[]; total: number; moneyColumns: number[] };
 
-export async function readAllPages<T>(read: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>, pageSize = 500): Promise<T[]> {
+export async function readAllPages<T>(read: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>, pageSize = 1000): Promise<T[]> {
   const all: T[] = [];
   for (let offset = 0; ; offset += pageSize) {
     const { data, error } = await read(offset, offset + pageSize - 1);

@@ -52,7 +52,7 @@ import { BalanceExposureView } from "@/components/reports/BalanceExposureView";
 import { CollectionsDigestView } from "@/components/reports/CollectionsDigestView";
 import { AccommodationRentView } from "@/components/reports/AccommodationRentView";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
@@ -186,6 +186,7 @@ function ReportContent() {
   const [workerSheetOpen, setWorkerSheetOpen] = useState(false);
   const [workerSearchQuery, setWorkerSearchQuery] = useState("");
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
 
   // Compute full month bounds and queryTo for monthly calendar reports (register & attendance)
   const parts = selectedMonth.split("-").map(Number);
@@ -204,10 +205,13 @@ function ReportContent() {
       : to;
 
   const { data } = useSuspenseQuery(reportsQuery(active.company_id, queryTo));
-  const result =
-    valid && !rangeTooLong
-      ? buildReport(data, kind, effectiveFrom, effectiveTo, status, search.worker, accommodationFilter)
-      : { headers: [], rows: [], total: 0, moneyColumns: [] };
+  const result = useMemo(
+    () =>
+      valid && !rangeTooLong
+        ? buildReport(data, kind, effectiveFrom, effectiveTo, status, search.worker, accommodationFilter)
+        : { headers: [], rows: [], total: 0, moneyColumns: [] },
+    [data, kind, effectiveFrom, effectiveTo, status, search.worker, accommodationFilter, valid, rangeTooLong],
+  );
 
   const registerResult = useMemo(() => {
     if (kind !== "register") return null;
@@ -266,7 +270,7 @@ function ReportContent() {
   const update = (key: keyof typeof search, value: string) =>
     void navigate({ search: (prev) => ({ ...prev, [key]: value }), replace: true });
 
-  const presets = getPresetDates(today);
+  const presets = useMemo(() => getPresetDates(today), [today]);
 
   const isThisMonthPreset = isMonthKind
     ? selectedMonth === currentMonth
@@ -483,6 +487,8 @@ function ReportContent() {
   }, [kind, result, from, to, t]);
 
   async function download() {
+    if (isExporting) return;
+    setIsExporting(true);
     try {
       const { default: writeXlsxFile } = await import("write-excel-file/browser");
       if (kind === "register" && registerResult) {
@@ -509,6 +515,8 @@ function ReportContent() {
       }).toFile(`BhaiBiz-${kind}-${isMonthKind ? selectedMonth : to}.xlsx`);
     } catch {
       toast.error(t("Export failed"));
+    } finally {
+      setIsExporting(false);
     }
   }
 
@@ -619,11 +627,11 @@ function ReportContent() {
           </Button>
           <Button
             variant="outline"
-            disabled={kind === "register" ? !registerResult?.workers.length : (!valid || rangeTooLong || !displayRows.length)}
+            disabled={isExporting || (kind === "register" ? !registerResult?.workers.length : (!valid || rangeTooLong || !displayRows.length))}
             onClick={download}
           >
             <Download className="h-4 w-4 mr-1.5" />
-            {t("Excel")}
+            {isExporting ? t("Exporting…") : t("Excel")}
           </Button>
           <Button
             variant="outline"
@@ -865,6 +873,7 @@ function ReportContent() {
           <SheetHeader className="text-left pb-1">
             <div className="flex items-center justify-between">
               <SheetTitle className="text-lg font-bold">{t("Report Filters")}</SheetTitle>
+              <SheetDescription className="sr-only">{t("Filter report results")}</SheetDescription>
               {activeFiltersCount > 0 && (
                 <Button
                   variant="ghost"
@@ -1202,6 +1211,7 @@ function ReportContent() {
           <SheetHeader className="text-left pb-2 shrink-0">
             <div className="flex items-center justify-between">
               <SheetTitle className="text-lg font-bold">{t("Select Worker")}</SheetTitle>
+              <SheetDescription className="sr-only">{t("Choose a worker to filter the report")}</SheetDescription>
               <span className="text-xs text-muted-foreground">
                 {searchedWorkers.length} {t("workers")}
               </span>
@@ -1215,12 +1225,14 @@ function ReportContent() {
               type="text"
               value={workerSearchQuery}
               onChange={(e) => setWorkerSearchQuery(e.target.value)}
+              aria-label={t("Search worker by name or code...")}
               placeholder={t("Search worker by name or code...")}
               className="w-full rounded-xl border border-input bg-muted/40 pl-9 pr-9 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 focus:bg-background"
             />
             {workerSearchQuery && (
               <button
                 type="button"
+                aria-label={t("Clear search")}
                 onClick={() => setWorkerSearchQuery("")}
                 className="absolute right-3 top-2.5 text-muted-foreground hover:text-foreground cursor-pointer"
               >
@@ -1924,11 +1936,11 @@ function ReportContent() {
             variant="outline"
             size="sm"
             className="h-8 px-2.5 text-xs font-semibold gap-1 cursor-pointer"
-            disabled={kind === "register" ? !registerResult?.workers.length : (!valid || rangeTooLong || !displayRows.length)}
+            disabled={isExporting || (kind === "register" ? !registerResult?.workers.length : (!valid || rangeTooLong || !displayRows.length))}
             onClick={download}
           >
             <Download className="h-3.5 w-3.5" />
-            <span>{t("Excel")}</span>
+            <span>{isExporting ? t("Exporting…") : t("Excel")}</span>
           </Button>
           <Button
             variant="outline"

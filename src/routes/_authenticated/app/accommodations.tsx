@@ -255,6 +255,8 @@ function AccommodationsPage() {
                         <Button
                           variant="ghost"
                           size="icon"
+                          aria-label={`${t("Edit")} ${acc.name}`}
+                          title={t("Edit")}
                           className="h-8 w-8 text-muted-foreground hover:text-foreground"
                           onClick={() => {
                             setEditTarget(acc);
@@ -268,6 +270,8 @@ function AccommodationsPage() {
                         <Button
                           variant="ghost"
                           size="icon"
+                          aria-label={`${t("Delete")} ${acc.name}`}
+                          title={t("Delete")}
                           className="h-8 w-8 text-destructive hover:bg-destructive/10"
                           onClick={() => setDeleteTarget(acc)}
                         >
@@ -339,7 +343,8 @@ function AccommodationsPage() {
                   id="acc-name"
                   placeholder="e.g. Camp 1, Room 102"
                   value={createName}
-                  onChange={(e) => setCreateName(capitalizeWords(e.target.value))}
+                  onChange={(e) => setCreateName(e.target.value)}
+                  onBlur={() => setCreateName((v) => capitalizeWords(v.trim()))}
                   autoCapitalize="words"
                   required
                 />
@@ -393,7 +398,8 @@ function AccommodationsPage() {
                 <Input
                   id="edit-acc-name"
                   value={editName}
-                  onChange={(e) => setEditName(capitalizeWords(e.target.value))}
+                  onChange={(e) => setEditName(e.target.value)}
+                  onBlur={() => setEditName((v) => capitalizeWords(v.trim()))}
                   autoCapitalize="words"
                   required
                 />

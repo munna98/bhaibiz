@@ -195,5 +195,5 @@ export const paymentQuery = (id: string) =>
   });
 
 export const invalidateMoney = (qc: { invalidateQueries: (o: { queryKey: unknown[] }) => unknown }) => {
-  for (const k of ["balances", "collected", "daily-payments", "unpaid-days", "ledger", "payment", "reports", "audit"]) qc.invalidateQueries({ queryKey: [k] });
+  for (const k of ["balances", "collected", "daily-payments", "unpaid-days", "ledger", "payment", "reports", "dashboard-window", "audit"]) qc.invalidateQueries({ queryKey: [k] });
 };

@@ -6,7 +6,8 @@ import { needsReason, type AttendanceStatus, type Mark } from "@/lib/attendance"
 import { WorkerAvatar } from "@/components/workers/WorkerFields";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 
@@ -130,6 +131,9 @@ export function TileActionDialog({
               <DialogTitle className="truncate capitalize text-base leading-snug">
                 {worker.full_name}
               </DialogTitle>
+              <DialogDescription className="sr-only">
+                {t("Attendance")} · {dateLabel}
+              </DialogDescription>
               <div className="mt-1 flex flex-wrap items-center gap-1.5">
                 <Badge variant="outline" className="font-mono text-[10px]">
                   {worker.worker_code}
@@ -195,13 +199,19 @@ export function TileActionDialog({
         </div>
 
         {requiresReason && (
-          <Textarea
-            placeholder={t("Reason for the correction")}
-            value={reason}
-            disabled={isSaving}
-            onChange={(e) => setReason(e.target.value)}
-            className="min-h-[68px]"
-          />
+          <div className="space-y-1.5">
+            <Label htmlFor="tile-correction-reason" className="text-xs">
+              {t("Reason for the correction")} <span className="text-destructive">*</span>
+            </Label>
+            <Textarea
+              id="tile-correction-reason"
+              placeholder={t("Reason for the correction")}
+              value={reason}
+              disabled={isSaving}
+              onChange={(e) => setReason(e.target.value)}
+              className="min-h-[68px]"
+            />
+          </div>
         )}
 
         {hasDue && (

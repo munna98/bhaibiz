@@ -174,12 +174,42 @@ export function AttendanceStreakView({
     }
 
     const paymentsByWorkerDate = new Map<string, typeof data.payments>();
+    const paidTotalByWorker = new Map<string, number>();
+    const workedDatesByWorker = new Map<string, string[]>();
+    const effectiveFifoTo = to > effectiveToday ? effectiveToday : to;
+
+    for (const a of data.attendance) {
+      if (a.status === "worked" && a.work_date <= effectiveFifoTo) {
+        const list = workedDatesByWorker.get(a.worker_id) ?? [];
+        list.push(a.work_date);
+        workedDatesByWorker.set(a.worker_id, list);
+      }
+    }
+
+    const earnedTotalByWorker = new Map<string, number>();
+    for (const c of data.commission) {
+      if (c.work_date <= effectiveFifoTo) {
+        earnedTotalByWorker.set(c.worker_id, (earnedTotalByWorker.get(c.worker_id) ?? 0) + c.amount_paise);
+      }
+    }
+
+    const adjustedTotalByWorker = new Map<string, number>();
+    for (const adj of data.adjustments) {
+      if (adj.on_date <= effectiveFifoTo) {
+        const delta = adj.kind === "debit" ? -adj.amount_paise : adj.amount_paise;
+        adjustedTotalByWorker.set(adj.worker_id, (adjustedTotalByWorker.get(adj.worker_id) ?? 0) + delta);
+      }
+    }
+
     for (const p of data.payments) {
       if (!p.voided_at) {
         const key = `${p.worker_id}:${p.paid_on}`;
         const list = paymentsByWorkerDate.get(key) ?? [];
         list.push(p);
         paymentsByWorkerDate.set(key, list);
+        if (p.paid_on <= effectiveFifoTo) {
+          paidTotalByWorker.set(p.worker_id, (paidTotalByWorker.get(p.worker_id) ?? 0) + p.amount_paise);
+        }
       }
     }
 
@@ -197,26 +227,16 @@ export function AttendanceStreakView({
       let totalCollectedPaise = 0;
 
       // Calculate unpaid commission days & per-day settlement via FIFO allocation
-      const effectiveFifoTo = to > effectiveToday ? effectiveToday : to;
-      const paidPaise = data.payments
-        .filter((p) => p.worker_id === w.id && p.paid_on <= effectiveFifoTo && !p.voided_at)
-        .reduce((s, p) => s + p.amount_paise, 0);
-      const adjustedPaise = data.adjustments
-        .filter((a) => a.worker_id === w.id && a.on_date <= effectiveFifoTo)
-        .reduce((s, a) => s + (a.kind === "debit" ? -a.amount_paise : a.amount_paise), 0);
+      const paidPaise = paidTotalByWorker.get(w.id) ?? 0;
+      const adjustedPaise = adjustedTotalByWorker.get(w.id) ?? 0;
       const openingPaise = w.opening_balance_paise ?? 0;
 
-      const totalEarnedAll = data.commission
-        .filter((c) => c.worker_id === w.id && c.work_date <= effectiveFifoTo)
-        .reduce((s, c) => s + c.amount_paise, 0);
+      const totalEarnedAll = earnedTotalByWorker.get(w.id) ?? 0;
 
       const netDuePaise = Math.max(0, openingPaise + totalEarnedAll - paidPaise - adjustedPaise);
 
       // FIFO allocation across all worked shifts up to effectiveFifoTo
-      const allWorkedDates = data.attendance
-        .filter((a) => a.worker_id === w.id && a.status === "worked" && a.work_date <= effectiveFifoTo)
-        .map((a) => a.work_date)
-        .sort();
+      const allWorkedDates = [...(workedDatesByWorker.get(w.id) ?? [])].sort();
 
       let availableCredit = Math.max(0, paidPaise + adjustedPaise - openingPaise);
       let unpaidDaysCount = 0;
@@ -434,7 +454,7 @@ export function AttendanceStreakView({
           >
             <button
               type="button"
-              className="flex h-6 items-center gap-1.5 pl-2 pr-1 font-medium focus-visible:outline-none cursor-pointer"
+              className="flex h-6 items-center gap-1.5 pl-2 pr-1 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-sm cursor-pointer"
               onClick={() => setFilterMode(filterMode === "unpaid" ? "all" : "unpaid")}
             >
               <Coins className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400" />
@@ -475,20 +495,26 @@ export function AttendanceStreakView({
             type="button"
             size="sm"
             variant={filterMode === "pending" ? "default" : "outline"}
-            className="h-7 text-xs px-2.5 font-medium gap-1 text-amber-700 dark:text-amber-300"
+            className={cn(
+              "h-7 text-xs px-2.5 font-medium gap-1",
+              filterMode !== "pending" && "text-amber-700 dark:text-amber-300",
+            )}
             onClick={() => setFilterMode("pending")}
           >
-            <Clock className="h-3.5 w-3.5 text-amber-500" />
+            <Clock className={cn("h-3.5 w-3.5", filterMode !== "pending" && "text-amber-500")} />
             <span>{t("Needs Entry")}</span>
           </Button>
           <Button
             type="button"
             size="sm"
             variant={filterMode === "low" ? "default" : "outline"}
-            className="h-7 text-xs px-2.5 font-medium gap-1 text-rose-700 dark:text-rose-300"
+            className={cn(
+              "h-7 text-xs px-2.5 font-medium gap-1",
+              filterMode !== "low" && "text-rose-700 dark:text-rose-300",
+            )}
             onClick={() => setFilterMode("low")}
           >
-            <AlertTriangle className="h-3.5 w-3.5 text-rose-500" />
+            <AlertTriangle className={cn("h-3.5 w-3.5", filterMode !== "low" && "text-rose-500")} />
             <span>{t("Low Attendance (<60%)")}</span>
           </Button>
         </div>
@@ -728,15 +754,15 @@ export function AttendanceStreakView({
                             "border-amber-300 bg-amber-50/80 dark:border-amber-800/70 dark:bg-amber-950/40",
                           isUpcoming &&
                             (day.isSunday
-                              ? "border-indigo-200/60 bg-indigo-50/25 dark:border-indigo-900/40 dark:bg-indigo-950/15 opacity-55"
-                              : "border-border/40 bg-muted/15 opacity-55"),
+                              ? "border-indigo-200/60 bg-indigo-50/25 dark:border-indigo-900/40 dark:bg-indigo-950/15 opacity-75"
+                              : "border-border/40 bg-muted/15 opacity-75"),
                           !isWorked &&
                             !isNotWorked &&
                             !isPending &&
                             !isUpcoming &&
                             (day.isSunday
-                              ? "border-indigo-200/80 bg-indigo-50/40 dark:border-indigo-900/50 dark:bg-indigo-950/20 opacity-80"
-                              : "border-border/60 bg-card/60 opacity-60"),
+                              ? "border-indigo-200/80 bg-indigo-50/40 dark:border-indigo-900/50 dark:bg-indigo-950/20 opacity-85"
+                              : "border-border/60 bg-card/60 opacity-75"),
                           day.isSunday && "border-t-2 border-t-indigo-500/80 dark:border-t-indigo-400/80",
                         )}
                       >
@@ -771,7 +797,7 @@ export function AttendanceStreakView({
                               ?
                             </span>
                           ) : (
-                            <span className="text-[11px] text-muted-foreground/40 leading-none">
+                            <span className="text-[11px] text-muted-foreground/70 leading-none">
                               —
                             </span>
                           )}
@@ -797,7 +823,7 @@ export function AttendanceStreakView({
                                 ) : (
                                   <Clock className="h-2.5 w-2.5 shrink-0" />
                                 )}
-                                <span>₹{Math.round(day.earnedPaise / 100)}</span>
+                                <span>{formatINR(day.earnedPaise)}</span>
                               </span>
                             )}
                           </div>
@@ -805,7 +831,7 @@ export function AttendanceStreakView({
                             {hasCash && (
                               <span className="inline-flex items-center gap-0.5 rounded border border-slate-200 bg-slate-100/90 px-1 py-px font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-200 whitespace-nowrap">
                                 <Banknote className="h-2.5 w-2.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                                <span>₹{Math.round(day.cashCollectedPaise / 100)}</span>
+                                <span>{formatINR(day.cashCollectedPaise)}</span>
                               </span>
                             )}
                           </div>

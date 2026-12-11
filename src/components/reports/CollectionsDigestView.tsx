@@ -104,10 +104,11 @@ export function CollectionsDigestView({
 
   // Group payments by worker
   const workerGroups = useMemo(() => {
+    const workerById = new Map(data.workers.map((w) => [w.id, w]));
     const map = new Map<string, WorkerCollectionGroup>();
 
     for (const p of validPayments) {
-      const w = data.workers.find((worker) => worker.id === p.worker_id);
+      const w = workerById.get(p.worker_id);
       if (!w) continue;
 
       let g = map.get(w.id);
@@ -216,7 +217,10 @@ export function CollectionsDigestView({
             type="button"
             size="sm"
             variant={selectedMethod === "cash" ? "default" : "outline"}
-            className="h-7 text-xs px-2.5 font-medium gap-1 text-emerald-700 dark:text-emerald-300"
+            className={cn(
+              "h-7 text-xs px-2.5 font-medium gap-1",
+              selectedMethod !== "cash" && "text-emerald-700 dark:text-emerald-300",
+            )}
             onClick={() => setSelectedMethod("cash")}
           >
             <Banknote className="h-3 w-3" />
@@ -226,7 +230,10 @@ export function CollectionsDigestView({
             type="button"
             size="sm"
             variant={selectedMethod === "upi" ? "default" : "outline"}
-            className="h-7 text-xs px-2.5 font-medium gap-1 text-indigo-700 dark:text-indigo-300"
+            className={cn(
+              "h-7 text-xs px-2.5 font-medium gap-1",
+              selectedMethod !== "upi" && "text-indigo-700 dark:text-indigo-300",
+            )}
             onClick={() => setSelectedMethod("upi")}
           >
             <Smartphone className="h-3 w-3" />
@@ -298,7 +305,7 @@ export function CollectionsDigestView({
                         key={rcpt.id}
                         type="button"
                         onClick={() => setSelectedReceipt(rcpt)}
-                        className="inline-flex items-center gap-1.5 rounded-md border bg-muted/40 px-2 py-1 text-xs font-medium transition-all hover:bg-muted hover:border-primary/50 focus-visible:outline-none"
+                        className="inline-flex items-center gap-1.5 rounded-md border bg-muted/40 px-2 py-1 text-xs font-medium transition-all hover:bg-muted hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                       >
                         <Receipt className="h-3 w-3 text-muted-foreground" />
                         <span className="font-semibold text-foreground">

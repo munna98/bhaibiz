@@ -88,12 +88,12 @@ describe("Landing Page (Index Route)", () => {
     render(<Component />);
 
     // Features
-    expect(screen.getAllByText(/Daily & Bulk Attendance Register/i).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText(/Automated Commission Ledger & Dues/i).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText(/Instant WhatsApp & Thermal Receipts/i).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText(/AES-256 Encrypted Aadhaar Vault/i).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText(/Labour Camps & Accommodation Management/i).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText(/5 Exportable Financial & Attendance Reports/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/Daily Attendance, Single or Full Group/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/Automatic Commission & Balance Tracking/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/Instant WhatsApp & Printed Receipts/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/Safe & Locked Aadhaar Storage/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/Worker Camps & Room Tracking/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/5 Ready-to-Download Excel Reports/i).length).toBeGreaterThanOrEqual(1);
   });
 
   it("renders the comparison table showing why BhaiBiz beats paper registers and spreadsheets", () => {
@@ -101,8 +101,8 @@ describe("Landing Page (Index Route)", () => {
     render(<Component />);
 
     expect(screen.getByText(/Why labour contractors choose BhaiBiz/i)).toBeInTheDocument();
-    expect(screen.getByText(/Paper Notebooks/i)).toBeInTheDocument();
-    expect(screen.getByText(/Excel Spreadsheets/i)).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: /Paper Notebooks/i })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: /Excel Spreadsheets/i })).toBeInTheDocument();
   });
 
   it("renders the FAQ accordion and high-conversion CTA", () => {

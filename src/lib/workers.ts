@@ -99,6 +99,20 @@ export const statusHistoryQuery = (workerId: string) =>
     },
   });
 
+export const companyStatusHistoryQuery = (companyId: string) =>
+  queryOptions({
+    queryKey: ["company-status-history", companyId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("worker_status_history")
+        .select("id, worker_id, status, effective_date, changed_at")
+        .eq("company_id", companyId)
+        .order("effective_date", { ascending: false });
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+
 export const documentsQuery = (workerId: string) =>
   queryOptions({
     queryKey: ["worker-documents", workerId],

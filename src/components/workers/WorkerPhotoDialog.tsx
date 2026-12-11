@@ -1,4 +1,5 @@
-import { Download } from "lucide-react";
+import { useState } from "react";
+import { Download, Loader2 } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -25,11 +26,14 @@ export function WorkerPhotoDialog({
   workerCode,
 }: WorkerPhotoDialogProps) {
   const t = useT();
+  const [isDownloading, setIsDownloading] = useState(false);
+  const [imgError, setImgError] = useState(false);
 
   if (!photoUrl) return null;
 
   async function handleDownload() {
-    if (!photoUrl) return;
+    if (!photoUrl || isDownloading) return;
+    setIsDownloading(true);
     try {
       const res = await fetch(photoUrl);
       const blob = await res.blob();
@@ -47,6 +51,8 @@ export function WorkerPhotoDialog({
       URL.revokeObjectURL(blobUrl);
     } catch {
       window.open(photoUrl, "_blank", "noopener,noreferrer");
+    } finally {
+      setIsDownloading(false);
     }
   }
 
@@ -71,21 +77,27 @@ export function WorkerPhotoDialog({
               type="button"
               variant="outline"
               size="icon"
+              disabled={isDownloading}
               className="h-8 w-8 shrink-0 rounded-full"
               onClick={handleDownload}
               title={t("Download photo")}
               aria-label={t("Download photo")}
             >
-              <Download className="h-4 w-4" />
+              {isDownloading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
             </Button>
           </div>
         </DialogHeader>
         <div className="relative mt-2 flex max-h-[75vh] flex-1 items-center justify-center overflow-auto rounded-lg bg-muted/30 p-2">
-          <img
-            src={photoUrl}
-            alt={workerName}
-            className="max-h-[70vh] w-auto max-w-full rounded-md object-contain shadow-sm"
-          />
+          {imgError ? (
+            <p className="py-12 text-center text-sm text-muted-foreground">{t("Could not open the document")}</p>
+          ) : (
+            <img
+              src={photoUrl}
+              alt={workerName}
+              onError={() => setImgError(true)}
+              className="max-h-[70vh] w-auto max-w-full rounded-md object-contain shadow-sm"
+            />
+          )}
         </div>
       </DialogContent>
     </Dialog>

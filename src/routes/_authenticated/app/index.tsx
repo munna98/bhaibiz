@@ -1,14 +1,14 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { BarChart3, CalendarCheck, ChevronRight, HardHat, IndianRupee, Users } from "lucide-react";
-import { formatINR, todayISO, workersQuery } from "@/lib/workers";
+import { companyStatusHistoryQuery, formatINR, todayISO, workersQuery } from "@/lib/workers";
 import { formatDate } from "@/lib/dates";
 import { attendanceOnQuery, addDays } from "@/lib/attendance";
 import { balancesQuery, collectedOnQuery, totalOutstanding } from "@/lib/money";
 import { useActiveMembership } from "../app";
 import { myMembershipsQuery, pickActive } from "@/lib/company";
-import { reportsQuery } from "@/lib/reports";
+import { dashboardWindowQuery } from "@/lib/reports";
 import { workerActiveOn } from "@/lib/report-data";
 import { useLanguage } from "@/lib/i18n";
 import { PageError, PageMissing } from "@/components/PageFeedback";
@@ -35,7 +35,8 @@ export const Route = createFileRoute("/_authenticated/app/")({
       context.queryClient.ensureQueryData(balancesQuery(cid)),
       context.queryClient.ensureQueryData(collectedOnQuery(cid, today)),
       context.queryClient.ensureQueryData(collectedOnQuery(cid, yesterday)),
-      context.queryClient.ensureQueryData(reportsQuery(cid, today)),
+      context.queryClient.ensureQueryData(companyStatusHistoryQuery(cid)),
+      context.queryClient.ensureQueryData(dashboardWindowQuery(cid, today)),
     ]);
   },
   component: Dashboard, errorComponent: PageError, notFoundComponent: PageMissing,
@@ -57,27 +58,28 @@ function Dashboard() {
   const bal = useSuspenseQuery(balancesQuery(active.company_id));
   const collToday = useSuspenseQuery(collectedOnQuery(active.company_id, today));
   const collYesterday = useSuspenseQuery(collectedOnQuery(active.company_id, yesterday));
-  const { data: report } = useSuspenseQuery(reportsQuery(active.company_id, today));
+  const { data: statusHistory } = useSuspenseQuery(companyStatusHistoryQuery(active.company_id));
+  const { data: windowData } = useSuspenseQuery(dashboardWindowQuery(active.company_id, today));
 
   const att = view === "today" ? attToday : attYesterday;
   const coll = view === "today" ? collToday : collYesterday;
 
   const isOperator = active.role === "operator";
-  const workerIds = new Set((workers.data ?? []).map((w) => w.id));
+  const workerIds = useMemo(() => new Set((workers.data ?? []).map((w) => w.id)), [workers.data]);
   const activeCount = workers.data?.filter((w) => w.status === "active").length;
   const inactiveCount = workers.data?.filter((w) => w.status === "inactive").length;
   const workedCount = workers.data?.filter((w) => att.data.byWorker[w.id] === "worked").length;
   const notWorkedCount = workers.data?.filter((w) => att.data.byWorker[w.id] === "not_worked").length;
   const pendingCount =
     workers.data && att.data
-      ? workers.data.filter((w) => workerActiveOn(w, selectedDate, report.history) && !att.data.byWorker[w.id]).length
+      ? workers.data.filter((w) => workerActiveOn(w, selectedDate, statusHistory) && !att.data.byWorker[w.id]).length
       : undefined;
 
   const scopedBalances = bal.data?.filter((b) => workerIds.has(b.worker_id)) ?? [];
-  const scopedCollected = report.payments
+  const scopedCollected = windowData.payments
     .filter((p) => p.paid_on === selectedDate && !p.voided_at && workerIds.has(p.worker_id))
     .reduce((sum, p) => sum + p.amount_paise, 0);
-  const scopedEarned = report.commission
+  const scopedEarned = windowData.commission
     .filter((c) => c.work_date === selectedDate && workerIds.has(c.worker_id))
     .reduce((sum, c) => sum + c.amount_paise, 0);
 
@@ -120,18 +122,22 @@ function Dashboard() {
 
   const cards = baseCards.filter((c) => c.show !== false);
 
-  const trend = Array.from({ length: 7 }, (_, i) => {
-    const date = addDays(today, -i);
-    return {
-      date,
-      earned: report.commission
-        .filter((c) => c.work_date === date && (!isOperator || workerIds.has(c.worker_id)))
-        .reduce((sum, c) => sum + c.amount_paise, 0),
-      collected: report.payments
-        .filter((p) => p.paid_on === date && !p.voided_at && (!isOperator || workerIds.has(p.worker_id)))
-        .reduce((sum, p) => sum + p.amount_paise, 0),
-    };
-  });
+  const trend = useMemo(
+    () =>
+      Array.from({ length: 7 }, (_, i) => {
+        const date = addDays(today, -i);
+        return {
+          date,
+          earned: windowData.commission
+            .filter((c) => c.work_date === date && (!isOperator || workerIds.has(c.worker_id)))
+            .reduce((sum, c) => sum + c.amount_paise, 0),
+          collected: windowData.payments
+            .filter((p) => p.paid_on === date && !p.voided_at && (!isOperator || workerIds.has(p.worker_id)))
+            .reduce((sum, p) => sum + p.amount_paise, 0),
+        };
+      }),
+    [today, windowData, isOperator, workerIds],
+  );
 
   return (
     <div className="mx-auto max-w-5xl pb-24 sm:pb-8">

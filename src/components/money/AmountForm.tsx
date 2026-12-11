@@ -81,9 +81,8 @@ export function AmountForm({
             <Input
               id={`${id}-amt`}
               required
-              aria-invalid={tooMuch}
+              aria-invalid={tooMuch || (amt.trim() !== "" && paise === null)}
               inputMode="decimal"
-              autoFocus
               value={amt}
               onChange={(e) => handleAmtChange(e.target.value)}
               className="pr-8 text-lg font-semibold"
@@ -93,7 +92,7 @@ export function AmountForm({
                 type="button"
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={handleClear}
-                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground hover:bg-muted hover:text-foreground focus:outline-none"
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 aria-label={t("Clear amount")}
               >
                 <X className="h-4 w-4" />
@@ -141,6 +140,16 @@ export function AmountForm({
       {tooMuch && (
         <p role="alert" className="text-sm text-destructive">
           {t("Maximum amount")}: {formatINR(maximum ?? 0)}.
+        </p>
+      )}
+      {!tooMuch && amt.trim() !== "" && paise === null && (
+        <p role="alert" className="text-xs text-destructive">
+          {t("Enter a valid amount greater than 0.")}
+        </p>
+      )}
+      {!validMoneyDate(date, today) && (
+        <p role="alert" className="text-xs text-destructive">
+          {t("Choose a valid date on or before today.")}
         </p>
       )}
       {paise !== null && maximum !== undefined && paise < maximum && (

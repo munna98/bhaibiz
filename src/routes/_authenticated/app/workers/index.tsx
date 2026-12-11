@@ -282,19 +282,18 @@ function WorkersPage() {
                       <div className="font-bold text-sm sm:text-base text-foreground">{rate ? formatINR(rate) : "—"}</div>
                       <div className="text-[10px] text-muted-foreground">{t("per day")}</div>
                     </div>
-                    {w.mobile && (
-                      <a
-                        href={`tel:${w.mobile}`}
-                        onClick={(e) => e.stopPropagation()}
-                        className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-primary hover:bg-primary/20 transition-colors"
-                        title={`${t("Call")} ${w.full_name}`}
-                        aria-label={`${t("Call")} ${w.full_name}`}
-                      >
-                        <Phone className="h-3.5 w-3.5" />
-                      </a>
-                    )}
                   </div>
                 </Link>
+                {w.mobile && (
+                  <a
+                    href={`tel:${w.mobile}`}
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary hover:bg-primary/20 transition-colors"
+                    title={`${t("Call")} ${w.full_name}`}
+                    aria-label={`${t("Call")} ${w.full_name}`}
+                  >
+                    <Phone className="h-3.5 w-3.5" />
+                  </a>
+                )}
               </li>
             );
           })}

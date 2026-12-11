@@ -182,6 +182,11 @@ export function CommissionEarnedView({
   }, [data, from, to, status, workerId, accommodationId, weekRanges]);
 
   // Apply tier filters
+  const activeEarnerCount = useMemo(
+    () => rows.filter((r) => r.totalEarnedPaise > 0).length,
+    [rows],
+  );
+
   const displayRows = useMemo(() => {
     if (filterTier === "top") {
       const topCount = Math.max(1, Math.ceil(rows.length * 0.2));
@@ -234,7 +239,7 @@ export function CommissionEarnedView({
           <CardContent className="p-3.5">
             <div className="text-xs font-medium text-muted-foreground">{t("Active Earners")}</div>
             <div className="mt-1 text-xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400">
-              {rows.filter((r) => r.totalEarnedPaise > 0).length} / {rows.length}
+              {activeEarnerCount} / {rows.length}
             </div>
             <div className="mt-0.5 text-[11px] text-muted-foreground">{t("earning commission")}</div>
           </CardContent>
@@ -257,21 +262,27 @@ export function CommissionEarnedView({
             type="button"
             size="sm"
             variant={filterTier === "top" ? "default" : "outline"}
-            className="h-7 text-xs px-2.5 font-medium gap-1 text-amber-700 dark:text-amber-300"
+            className={cn(
+              "h-7 text-xs px-2.5 font-medium gap-1",
+              filterTier !== "top" && "text-amber-700 dark:text-amber-300",
+            )}
             onClick={() => setFilterTier("top")}
           >
-            <Award className="h-3.5 w-3.5 text-amber-500" />
+            <Award className={cn("h-3.5 w-3.5", filterTier !== "top" && "text-amber-500")} />
             <span>{t("Top 20% Earners")}</span>
           </Button>
           <Button
             type="button"
             size="sm"
             variant={filterTier === "active" ? "default" : "outline"}
-            className="h-7 text-xs px-2.5 font-medium gap-1 text-emerald-700 dark:text-emerald-300"
+            className={cn(
+              "h-7 text-xs px-2.5 font-medium gap-1",
+              filterTier !== "active" && "text-emerald-700 dark:text-emerald-300",
+            )}
             onClick={() => setFilterTier("active")}
           >
-            <TrendingUp className="h-3.5 w-3.5 text-emerald-500" />
-            <span>{t("With Earnings (> ₹0)")} ({rows.filter((r) => r.totalEarnedPaise > 0).length})</span>
+            <TrendingUp className={cn("h-3.5 w-3.5", filterTier !== "active" && "text-emerald-500")} />
+            <span>{t("With Earnings (> ₹0)")} ({activeEarnerCount})</span>
           </Button>
           <Button
             type="button"
@@ -280,7 +291,7 @@ export function CommissionEarnedView({
             className="h-7 text-xs px-2.5 font-medium"
             onClick={() => setFilterTier("zero")}
           >
-            {t("Zero Earnings")} ({rows.filter((r) => r.totalEarnedPaise <= 0).length})
+            {t("Zero Earnings")} ({rows.length - activeEarnerCount})
           </Button>
         </div>
       </div>
@@ -388,8 +399,8 @@ export function CommissionEarnedView({
                           className="inline-flex items-center gap-1 rounded bg-muted/50 px-1.5 py-0.5 text-[10px]"
                         >
                           <span className="font-medium text-muted-foreground">{wB.label}:</span>
-                          <span className={wB.amountPaise > 0 ? "font-bold text-foreground" : "text-muted-foreground/60"}>
-                            {wB.amountPaise > 0 ? `₹${Math.round(wB.amountPaise / 100)}` : "—"}
+                          <span className={wB.amountPaise > 0 ? "font-bold text-foreground" : "text-muted-foreground"}>
+                            {wB.amountPaise > 0 ? formatINR(wB.amountPaise) : "—"}
                           </span>
                         </div>
                       ))}

@@ -119,10 +119,12 @@ export function WorkerPersonalFields({
   }, [accQuery.data, role, allocatedAccommodationIds]);
 
   const set = (k: keyof PersonalForm) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    const val = (k === "full_name" || k === "emergency_name")
-      ? capitalizeWords(e.target.value)
-      : e.target.value;
-    onChange({ ...value, [k]: val });
+    onChange({ ...value, [k]: e.target.value });
+  };
+  const capitalizeOnBlur = (k: "full_name" | "emergency_name") => () => {
+    const trimmed = value[k].trim();
+    const next = trimmed ? capitalizeWords(trimmed) : "";
+    if (next !== value[k]) onChange({ ...value, [k]: next });
   };
   return (
     <div className="grid gap-4 sm:grid-cols-2">
@@ -130,6 +132,7 @@ export function WorkerPersonalFields({
         <Input
           value={value.full_name}
           onChange={set("full_name")}
+          onBlur={capitalizeOnBlur("full_name")}
           autoCapitalize="words"
           autoComplete="off"
         />
@@ -144,7 +147,7 @@ export function WorkerPersonalFields({
         <Input value={value.category} onChange={set("category")} list="bb-categories" placeholder="Helper, Mason…" />
         <datalist id="bb-categories">{WORKER_CATEGORIES.map((c) => <option key={c} value={c} />)}</datalist>
       </Field>
-      <Field label="Joining date" required error={errors.joining_date}>
+      <Field label="Joining date" required error={errors.joining_date} asDiv>
         <DateInput value={value.joining_date} onChange={(v) => onChange({ ...value, joining_date: v })} max={todayISO()} />
       </Field>
       {companyId && accommodations.length > 0 && (
@@ -191,6 +194,7 @@ export function WorkerPersonalFields({
         <Input
           value={value.emergency_name}
           onChange={set("emergency_name")}
+          onBlur={capitalizeOnBlur("emergency_name")}
           autoCapitalize="words"
         />
       </Field>
@@ -227,10 +231,12 @@ export function WorkerAvatar({
     <img
       src={url}
       alt={name}
+      width={size === "lg" ? 80 : size === "sm" ? 36 : 44}
+      height={size === "lg" ? 80 : size === "sm" ? 36 : 44}
       loading="lazy"
       decoding="async"
       onError={() => setLoadError(true)}
-      className={cn("shrink-0 rounded-full object-cover", dims, className)}
+      className={cn("shrink-0 rounded-full object-cover bg-secondary", dims, className)}
     />
   ) : (
     <div className={cn("flex shrink-0 items-center justify-center rounded-full bg-secondary font-semibold text-secondary-foreground", dims, className)}>

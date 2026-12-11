@@ -86,14 +86,27 @@ export function AccommodationRentView({
       return true;
     });
 
+    const chargesByWorker = new Map<string, NonNullable<ReportData["rentCharges"]>>();
+    for (const rc of data.rentCharges ?? []) {
+      const list = chargesByWorker.get(rc.worker_id) ?? [];
+      list.push(rc);
+      chargesByWorker.set(rc.worker_id, list);
+    }
+
+    const paymentsByWorker = new Map<string, NonNullable<ReportData["rentPayments"]>>();
+    for (const rp of data.rentPayments ?? []) {
+      if (to && rp.paid_on > to) continue;
+      const list = paymentsByWorker.get(rp.worker_id) ?? [];
+      list.push(rp);
+      paymentsByWorker.set(rp.worker_id, list);
+    }
+
     const tenantMap = new Map<string, FacilityRentGroup>();
 
     for (const w of workers) {
       const monthlyRate = w.monthly_rent_paise ?? 0;
-      const charges = (data.rentCharges ?? []).filter((rc) => rc.worker_id === w.id);
-      const payments = (data.rentPayments ?? []).filter(
-        (rp) => rp.worker_id === w.id && (!to || rp.paid_on <= to),
-      );
+      const charges = chargesByWorker.get(w.id) ?? [];
+      const payments = paymentsByWorker.get(w.id) ?? [];
 
       const { totalCharged, totalPaid, totalDue } = computeWorkerRentBreakdown({
         joiningDate: w.joining_date,
@@ -215,20 +228,20 @@ export function AccommodationRentView({
                   {f.tenants.map((tInfo) => (
                     <div
                       key={tInfo.worker.id}
-                      className="flex items-center justify-between p-2.5 transition-colors hover:bg-muted/40"
+                      className="flex flex-wrap items-center justify-between gap-2 p-2.5 transition-colors hover:bg-muted/40"
                     >
-                      <div className="flex items-center gap-2.5">
+                      <div className="flex min-w-0 flex-1 items-center gap-2.5">
                         <WorkerAvatar
                           name={tInfo.worker.full_name}
                           size="sm"
                           className="h-8 w-8 text-xs shrink-0"
                         />
-                        <div>
-                          <div className="flex items-center gap-1.5">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
                             <Link
                               to="/app/workers/$workerId"
                               params={{ workerId: tInfo.worker.id }}
-                              className="font-semibold text-primary hover:underline"
+                              className="truncate font-semibold text-primary hover:underline"
                             >
                               {tInfo.worker.full_name}
                             </Link>
@@ -242,7 +255,7 @@ export function AccommodationRentView({
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2">
+                      <div className="flex shrink-0 items-center gap-2">
                         {tInfo.duePaise > 0 ? (
                           <Badge
                             variant="outline"

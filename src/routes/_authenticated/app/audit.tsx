@@ -1,12 +1,13 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { zodValidator, fallback } from "@tanstack/zod-adapter";
 import { z } from "zod";
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
 import { myMembershipsQuery, pickActive } from "@/lib/company";
 import { canViewAudit } from "@/lib/report-data";
 import { auditQuery } from "@/lib/reports";
-import { todayISO, formatINR } from "@/lib/workers";
+import { todayISO, formatINR, workersQuery } from "@/lib/workers";
 import { formatDate, formatDateTime } from "@/lib/dates";
 import { validMoneyDate } from "@/lib/money";
 import { useT } from "@/lib/i18n";
@@ -65,6 +66,41 @@ function AuditContent() {
   const [limit, setLimit] = useState(100);
 
   const { data } = useSuspenseQuery(auditQuery(active.company_id, dates.from, dates.to));
+  const workers = useQuery(workersQuery(active.company_id));
+  const actorProfiles = useQuery({
+    queryKey: ["audit-actors", active.company_id],
+    queryFn: async () => {
+      const { data: ms } = await supabase
+        .from("memberships")
+        .select("user_id")
+        .eq("company_id", active.company_id);
+      const ids = (ms ?? []).map((m) => m.user_id);
+      if (!ids.length) return [];
+      const { data: profs } = await supabase
+        .from("profiles")
+        .select("id, full_name, username")
+        .in("id", ids);
+      return profs ?? [];
+    },
+  });
+
+  const workerNameMap = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const w of workers.data ?? []) {
+      m.set(w.id, `${w.full_name} (${w.worker_code})`);
+    }
+    return m;
+  }, [workers.data]);
+
+  const actorNameMap = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const p of actorProfiles.data ?? []) {
+      const label = p.full_name || (p.username ? `@${p.username}` : null);
+      if (label) m.set(p.id, label);
+    }
+    return m;
+  }, [actorProfiles.data]);
+
   const rows = data.filter((r) => !search.action || r.action === search.action);
 
   const update = (key: keyof typeof search, value: string) => {
@@ -130,11 +166,18 @@ function AuditContent() {
         {rows.slice(0, limit).map((r) => {
           const details = r.details && typeof r.details === "object" && !Array.isArray(r.details) ? r.details : {};
           const amount = typeof details["amount_paise"] === "number" ? details["amount_paise"] : null;
+          const workerIdFromDetails = typeof details["worker_id"] === "string" ? details["worker_id"] : null;
+          const targetName =
+            (r.entity === "worker" && r.entity_id ? workerNameMap.get(r.entity_id) : null) ??
+            (workerIdFromDetails ? workerNameMap.get(workerIdFromDetails) : null);
+          const actorName = actorNameMap.get(r.actor_id) ?? r.actor_id.slice(0, 8);
           return (
             <li key={r.id} className="flex flex-col justify-between gap-2 p-3.5 sm:p-4 hover:bg-muted/30 transition-colors sm:flex-row">
               <div>
                 <p className="font-semibold text-sm sm:text-base text-foreground">{actionLabel(r.action)}</p>
-                <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">{t("Entity")}: {t(r.entity)} · {r.entity_id?.slice(0, 8) ?? "—"}</p>
+                <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
+                  {t("Entity")}: {t(r.entity)} · {targetName ?? r.entity_id?.slice(0, 8) ?? "—"}
+                </p>
                 {amount !== null && <p className="text-xs sm:text-sm font-medium text-emerald-600 dark:text-emerald-400">{t("Amount")}: {formatINR(amount)}</p>}
                 {typeof details["reason"] === "string" && <p className="text-xs sm:text-sm">{details["reason"]}</p>}
                 {typeof details["work_date"] === "string" && (
@@ -145,7 +188,7 @@ function AuditContent() {
               </div>
               <div className="text-xs text-muted-foreground sm:text-right shrink-0">
                 <p>{formatDateTime(r.at)}</p>
-                <p>{t("Recorded by")}: {r.actor_id.slice(0, 8)}</p>
+                <p>{t("Recorded by")}: {actorName}</p>
               </div>
             </li>
           );

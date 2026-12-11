@@ -331,10 +331,10 @@ function CollectPage() {
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             placeholder={t("Search name, ID or mobile")}
+            aria-label={t("Search name, ID or mobile")}
             value={q}
             onChange={(e) => setQ(e.target.value)}
             className="pl-9"
-            autoFocus
           />
         </div>
         {availableAccommodations.length > 0 && (

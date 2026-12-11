@@ -46,7 +46,11 @@ function ReceiptPage() {
 
   async function share() {
     if (navigator.share) { try { await navigator.share({ text }); } catch { /* cancelled */ } }
-    else window.open(`https://wa.me/91${p.worker?.mobile ?? ""}?text=${encodeURIComponent(text)}`, "_blank");
+    else {
+      const digits = (p.worker?.mobile ?? "").replace(/\D/g, "");
+      const waBase = digits.length >= 10 ? `https://wa.me/91${digits.slice(-10)}` : "https://wa.me/";
+      window.open(`${waBase}?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
+    }
   }
 
   return (

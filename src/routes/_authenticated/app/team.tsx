@@ -28,6 +28,16 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 export const Route = createFileRoute("/_authenticated/app/team")({
   head: () => ({
@@ -45,9 +55,11 @@ export const Route = createFileRoute("/_authenticated/app/team")({
 
 function generateRandomPassword() {
   const chars = "abcdefghjkmnpqrstuvwxyz23456789";
+  const bytes = new Uint8Array(8);
+  crypto.getRandomValues(bytes);
   let pass = "";
-  for (let i = 0; i < 8; i++) {
-    pass += chars.charAt(Math.floor(Math.random() * chars.length));
+  for (let i = 0; i < bytes.length; i++) {
+    pass += chars.charAt(bytes[i]! % chars.length);
   }
   return pass;
 }
@@ -90,6 +102,10 @@ function TeamPage() {
   const [editAccTarget, setEditAccTarget] = useState<{ userId: string; name: string } | null>(null);
   const [editAccSelected, setEditAccSelected] = useState<string[]>([]);
   const [isSavingAcc, setIsSavingAcc] = useState(false);
+
+  // Remove member confirmation modal state
+  const [removeTarget, setRemoveTarget] = useState<{ id: string; name: string } | null>(null);
+  const [removing, setRemoving] = useState(false);
 
   const accommodations = useQuery(accommodationsQuery(cid));
   const opAccs = useQuery(operatorAccommodationsQuery(cid));
@@ -246,11 +262,20 @@ function TeamPage() {
     else refresh();
   }
 
-  async function removeMember(id: string) {
-    if (!confirm("Remove this person from the company?")) return;
-    const { error } = await supabase.from("memberships").delete().eq("id", id);
-    if (error) toast.error(error.message);
-    else refresh();
+  async function confirmRemoveMember() {
+    if (!removeTarget) return;
+    setRemoving(true);
+    try {
+      const { error } = await supabase.from("memberships").delete().eq("id", removeTarget.id);
+      if (error) throw error;
+      toast.success(t("Member removed"));
+      setRemoveTarget(null);
+      refresh();
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setRemoving(false);
+    }
   }
 
   async function cancelInvite(id: string) {
@@ -272,7 +297,7 @@ function TeamPage() {
     window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank");
   }
 
-  if (active.role !== "owner") return <p className="text-muted-foreground">Only the owner can manage the team.</p>;
+  if (active.role !== "owner") return <p className="text-muted-foreground">{t("Only the owner can manage the team.")}</p>;
 
   return (
     <div className="mx-auto max-w-3xl space-y-6 pb-24 sm:pb-8">
@@ -295,7 +320,8 @@ function TeamPage() {
               id="memberName"
               placeholder="e.g. Kiran Kumar"
               value={fullName}
-              onChange={(e) => setFullName(capitalizeWords(e.target.value))}
+              onChange={(e) => setFullName(e.target.value)}
+              onBlur={() => setFullName((v) => capitalizeWords(v.trim()))}
               autoCapitalize="words"
               required
             />
@@ -491,7 +517,7 @@ function TeamPage() {
                       size="icon"
                       variant="ghost"
                       aria-label={t("Remove member")}
-                      onClick={() => removeMember(m.id)}
+                      onClick={() => setRemoveTarget({ id: m.id, name: displayName })}
                     >
                       <Trash2 className="h-4 w-4 text-destructive" />
                     </Button>
@@ -681,6 +707,30 @@ function TeamPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={!!removeTarget} onOpenChange={(open) => !open && setRemoveTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("Remove member")}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("Remove this person from the company?")} ({removeTarget?.name})
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={removing}>{t("Cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => {
+                e.preventDefault();
+                void confirmRemoveMember();
+              }}
+              disabled={removing}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {removing ? t("Saving…") : t("Confirm")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

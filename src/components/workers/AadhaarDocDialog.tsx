@@ -1,4 +1,5 @@
-import { Download } from "lucide-react";
+import { useState } from "react";
+import { Download, Loader2 } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -30,6 +31,8 @@ export function AadhaarDocDialog({
   workerCode,
 }: AadhaarDocDialogProps) {
   const t = useT();
+  const [isDownloading, setIsDownloading] = useState(false);
+  const [imgError, setImgError] = useState(false);
 
   if (!url) return null;
 
@@ -45,7 +48,8 @@ export function AadhaarDocDialog({
   ].filter(Boolean).join(" · ");
 
   async function handleDownload() {
-    if (!url) return;
+    if (!url || isDownloading) return;
+    setIsDownloading(true);
     try {
       const res = await fetch(url);
       const blob = await res.blob();
@@ -65,6 +69,8 @@ export function AadhaarDocDialog({
       URL.revokeObjectURL(blobUrl);
     } catch {
       window.open(url, "_blank", "noopener,noreferrer");
+    } finally {
+      setIsDownloading(false);
     }
   }
 
@@ -89,12 +95,13 @@ export function AadhaarDocDialog({
               type="button"
               variant="outline"
               size="icon"
+              disabled={isDownloading}
               className="h-8 w-8 shrink-0 rounded-full"
               onClick={handleDownload}
               title={t("Download photo")}
               aria-label={t("Download photo")}
             >
-              <Download className="h-4 w-4" />
+              {isDownloading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
             </Button>
           </div>
         </DialogHeader>
@@ -106,10 +113,13 @@ export function AadhaarDocDialog({
               className="h-[70vh] w-full rounded-md border-0 bg-white"
               title={title}
             />
+          ) : imgError ? (
+            <p className="py-12 text-center text-sm text-muted-foreground">{t("Could not open the document")}</p>
           ) : (
             <img
               src={url}
               alt={title}
+              onError={() => setImgError(true)}
               className="max-h-[70vh] w-auto max-w-full rounded-md object-contain shadow-sm"
             />
           )}

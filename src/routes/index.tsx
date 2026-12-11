@@ -332,7 +332,7 @@ function Index() {
           <div className="mx-auto max-w-4xl px-4 text-center sm:px-6 lg:px-8">
             <div className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-secondary/80 px-3.5 py-1 text-xs font-semibold text-secondary-foreground shadow-xs">
               <Sparkles className="h-3.5 w-3.5 text-accent-foreground" />
-              <span>{t("Trusted by Labour Contractors Across Kerala & India")}</span>
+              <span>{t("Made for Labour Contractors in Kerala & India")}</span>
             </div>
 
             <h1 className="mt-5 text-4xl font-extrabold tracking-tight sm:text-5xl lg:text-6xl">
@@ -344,7 +344,7 @@ function Index() {
 
             <p className="mt-6 max-w-2xl mx-auto text-lg leading-relaxed text-muted-foreground sm:text-xl">
               {t(
-                "The complete commission ledger and workforce management app for labour suppliers. Mark daily attendance in seconds, auto-calculate commission dues, generate instant WhatsApp receipts, secure Aadhaar cards with bank-grade encryption, and manage worker camps without losing a single rupee."
+                "A simple app to run your labour supply work from your phone. Mark daily attendance in two taps, let the app add up daily commissions, send WhatsApp receipts when you collect cash, keep Aadhaar cards locked safely, and track worker rooms — without losing a single rupee."
               )}
             </p>
 
@@ -365,15 +365,15 @@ function Index() {
             <div className="mt-8 flex flex-wrap justify-center items-center gap-y-2 gap-x-6 text-xs text-muted-foreground">
               <span className="flex items-center gap-1.5">
                 <CheckCircle2 className="h-4 w-4 text-primary" />
-                {t("AES-256 Encrypted Aadhaar Vault")}
+                {t("Safe & Locked Aadhaar Storage")}
               </span>
               <span className="flex items-center gap-1.5">
                 <CheckCircle2 className="h-4 w-4 text-primary" />
-                {t("Instant WhatsApp & Thermal Receipts")}
+                {t("Instant WhatsApp & Printed Receipts")}
               </span>
               <span className="flex items-center gap-1.5">
                 <CheckCircle2 className="h-4 w-4 text-primary" />
-                {t("5 Exportable Financial & Attendance Reports")}
+                {t("5 Ready-to-Download Excel Reports")}
               </span>
             </div>
           </div>
@@ -391,7 +391,7 @@ function Index() {
                   {t("Zero Lost Commission")}
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground/80 hidden sm:block">
-                  Auto-calculated with FIFO balances
+                  {t("Every rupee counted automatically")}
                 </p>
               </div>
               <div>
@@ -402,7 +402,7 @@ function Index() {
                   {t("Two-Tap Attendance")}
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground/80 hidden sm:block">
-                  Individual or bulk squad marking
+                  {t("Mark one worker or a full group")}
                 </p>
               </div>
               <div>
@@ -410,10 +410,10 @@ function Index() {
                   100%
                 </p>
                 <p className="mt-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  {t("Bank-Grade Security")}
+                  {t("Private & Safe")}
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground/80 hidden sm:block">
-                  AES-256 encrypted Aadhaar vault
+                  {t("Aadhaar numbers stay locked")}
                 </p>
               </div>
               <div>
@@ -421,10 +421,10 @@ function Index() {
                   5
                 </p>
                 <p className="mt-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  {t("5 Exportable Reports")}
+                  {t("5 Ready Reports")}
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground/80 hidden sm:block">
-                  One-click Excel & print downloads
+                  {t("Download to Excel or print anytime")}
                 </p>
               </div>
             </div>
@@ -439,11 +439,11 @@ function Index() {
                 {t("Features")}
               </Badge>
               <h2 className="mt-3 text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-                {t("All the latest features built for modern labour supply")}
+                {t("Everything you need to manage your workers")}
               </h2>
               <p className="mt-4 text-base text-muted-foreground sm:text-lg">
                 {t(
-                  "From worksite attendance and camp quarters to encrypted Aadhaar storage and instant WhatsApp payment receipts, BhaiBiz is packed with purpose-built tools."
+                  "From daily attendance and room tracking to safe Aadhaar storage and WhatsApp receipts, BhaiBiz replaces messy notebooks with simple tools."
                 )}
               </p>
             </div>
@@ -456,22 +456,22 @@ function Index() {
                     <CalendarCheck className="h-6 w-6" />
                   </div>
                   <h3 className="mt-5 text-xl font-bold text-foreground">
-                    {t("Daily & Bulk Attendance Register")}
+                    {t("Daily Attendance, Single or Full Group")}
                   </h3>
                   <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
                     {t(
-                      "Mark shifts in two taps — Worked, Not worked, or Pending. Bulk mark entire worksites or squads in seconds. Real-time commission recalculation."
+                      "Mark each worker in two taps — Worked, Didn't work, or Pending. Mark a whole site or group together in seconds, and daily commission updates right away."
                     )}
                   </p>
                 </div>
                 <ul className="mt-6 space-y-2 border-t border-border/60 pt-4 text-xs text-muted-foreground">
                   <li className="flex items-center gap-2">
                     <Check className="h-3.5 w-3.5 text-primary shrink-0" />
-                    <span>Effective-date commission rates (never alters history)</span>
+                    <span>{t("Rate changes apply from today — old days stay untouched")}</span>
                   </li>
                   <li className="flex items-center gap-2">
                     <Check className="h-3.5 w-3.5 text-primary shrink-0" />
-                    <span>Complete correction audit with mandatory supervisor notes</span>
+                    <span>{t("Every change is saved with a note so nothing goes missing")}</span>
                   </li>
                 </ul>
               </div>
@@ -483,22 +483,22 @@ function Index() {
                     <Wallet className="h-6 w-6" />
                   </div>
                   <h3 className="mt-5 text-xl font-bold text-foreground">
-                    {t("Automated Commission Ledger & Dues")}
+                    {t("Automatic Commission & Balance Tracking")}
                   </h3>
                   <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
                     {t(
-                      "FIFO (First-In, First-Out) ledger automatically clears oldest unpaid days first. Insert-only rate agreements ensure historical integrity."
+                      "Oldest unpaid days are cleared first when money comes in. Changing a worker's rate never messes up past calculations."
                     )}
                   </p>
                 </div>
                 <ul className="mt-6 space-y-2 border-t border-border/60 pt-4 text-xs text-muted-foreground">
                   <li className="flex items-center gap-2">
                     <Check className="h-3.5 w-3.5 text-primary shrink-0" />
-                    <span>Earned − Collections ± Adjustments = Net Due</span>
+                    <span>{t("Earned − Paid ± Changes = Balance Due")}</span>
                   </li>
                   <li className="flex items-center gap-2">
                     <Check className="h-3.5 w-3.5 text-primary shrink-0" />
-                    <span>Separate advance loans vs. daily commission dues</span>
+                    <span>{t("Keeps advance loans separate from daily commission")}</span>
                   </li>
                 </ul>
               </div>
@@ -510,22 +510,22 @@ function Index() {
                     <Receipt className="h-6 w-6" />
                   </div>
                   <h3 className="mt-5 text-xl font-bold text-foreground">
-                    {t("Instant WhatsApp & Thermal Receipts")}
+                    {t("Instant WhatsApp & Printed Receipts")}
                   </h3>
                   <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
                     {t(
-                      "Record Cash, UPI, and Bank collections. Issue professional numbered receipts ready for Bluetooth thermal printers and one-tap WhatsApp sharing."
+                      "Note down Cash, UPI, or Bank payments. Send a clean numbered receipt on WhatsApp in one tap or print it on a small pocket printer."
                     )}
                   </p>
                 </div>
                 <ul className="mt-6 space-y-2 border-t border-border/60 pt-4 text-xs text-muted-foreground">
                   <li className="flex items-center gap-2">
                     <Check className="h-3.5 w-3.5 text-primary shrink-0" />
-                    <span>Sequential receipt numbers (BB-2026-0001)</span>
+                    <span>{t("Proper receipt numbers in order (BB-2026-0001)")}</span>
                   </li>
                   <li className="flex items-center gap-2">
                     <Check className="h-3.5 w-3.5 text-primary shrink-0" />
-                    <span>Thermal printer 58mm/80mm & WhatsApp layout</span>
+                    <span>{t("Works on WhatsApp and 58mm/80mm pocket printers")}</span>
                   </li>
                 </ul>
               </div>
@@ -537,22 +537,22 @@ function Index() {
                     <ShieldCheck className="h-6 w-6" />
                   </div>
                   <h3 className="mt-5 text-xl font-bold text-foreground">
-                    {t("AES-256 Encrypted Aadhaar Vault")}
+                    {t("Safe & Locked Aadhaar Storage")}
                   </h3>
                   <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
                     {t(
-                      "Bank-grade AES-GCM encryption with HMAC hashing. Staff only see masked digits (•••• •••• 1234); only verified owners can view full numbers."
+                      "Aadhaar numbers are locked safely. Staff only see the last 4 digits (•••• •••• 1234) — only you, the owner, can view the full number."
                     )}
                   </p>
                 </div>
                 <ul className="mt-6 space-y-2 border-t border-border/60 pt-4 text-xs text-muted-foreground">
                   <li className="flex items-center gap-2">
                     <Check className="h-3.5 w-3.5 text-primary shrink-0" />
-                    <span>Prevents duplicate registrations via HMAC hash</span>
+                    <span>{t("Stops the same worker from being added twice")}</span>
                   </li>
                   <li className="flex items-center gap-2">
                     <Check className="h-3.5 w-3.5 text-primary shrink-0" />
-                    <span>Secure photo and card scan storage in private buckets</span>
+                    <span>{t("Photos and ID cards stored safely inside the app")}</span>
                   </li>
                 </ul>
               </div>
@@ -564,22 +564,22 @@ function Index() {
                     <Home className="h-6 w-6" />
                   </div>
                   <h3 className="mt-5 text-xl font-bold text-foreground">
-                    {t("Labour Camps & Accommodation Management")}
+                    {t("Worker Camps & Room Tracking")}
                   </h3>
                   <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
                     {t(
-                      "Track worker camps, rented houses, and rooms across locations. Monitor bed capacities, assign workers to rooms, and manage supervisors."
+                      "Keep track of camps, rented houses, and rooms across sites. See which beds are free, put workers in rooms, and assign a supervisor."
                     )}
                   </p>
                 </div>
                 <ul className="mt-6 space-y-2 border-t border-border/60 pt-4 text-xs text-muted-foreground">
                   <li className="flex items-center gap-2">
                     <Check className="h-3.5 w-3.5 text-primary shrink-0" />
-                    <span>Real-time occupancy and room vacancy tracking</span>
+                    <span>{t("See empty beds and full rooms at a glance")}</span>
                   </li>
                   <li className="flex items-center gap-2">
                     <Check className="h-3.5 w-3.5 text-primary shrink-0" />
-                    <span>Assign specific operators to individual camps</span>
+                    <span>{t("Put a trusted supervisor in charge of each camp")}</span>
                   </li>
                 </ul>
               </div>
@@ -591,22 +591,22 @@ function Index() {
                     <FileSpreadsheet className="h-6 w-6" />
                   </div>
                   <h3 className="mt-5 text-xl font-bold text-foreground">
-                    {t("5 Exportable Financial & Attendance Reports")}
+                    {t("5 Ready-to-Download Excel Reports")}
                   </h3>
                   <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
                     {t(
-                      "Net Outstanding Due, Daily Attendance Log, Commission Earned, Payment Receipts, and Advance Loans — with 1-click Excel download."
+                      "Check who owes money, daily attendance, total commission, receipts, and advances — and download them to Excel in one tap."
                     )}
                   </p>
                 </div>
                 <ul className="mt-6 space-y-2 border-t border-border/60 pt-4 text-xs text-muted-foreground">
                   <li className="flex items-center gap-2">
                     <Check className="h-3.5 w-3.5 text-primary shrink-0" />
-                    <span>1-click formatted Excel (.xlsx) file download</span>
+                    <span>{t("One-tap Excel (.xlsx) download or print")}</span>
                   </li>
                   <li className="flex items-center gap-2">
                     <Check className="h-3.5 w-3.5 text-primary shrink-0" />
-                    <span>0-email staff accounts (Owner, Manager, Operator, Accountant)</span>
+                    <span>{t("Add staff with just a username & password — no email needed")}</span>
                   </li>
                 </ul>
               </div>
@@ -622,7 +622,7 @@ function Index() {
                 {t("How it works")}
               </Badge>
               <h2 className="mt-3 text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-                {t("How BhaiBiz works in 3 simple steps")}
+                {t("Start using BhaiBiz in 3 easy steps")}
               </h2>
             </div>
 
@@ -632,11 +632,11 @@ function Index() {
                   1
                 </span>
                 <h3 className="mt-4 text-lg font-bold text-foreground">
-                  {t("1. Add Workers & Agreement Rates")}
+                  {t("1. Add Your Workers & Daily Rates")}
                 </h3>
                 <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
                   {t(
-                    "Set daily commission rates with effective start dates. Upload photos and store encrypted Aadhaar records safely."
+                    "Add each worker, set their daily commission rate, and save their photo and Aadhaar card safely."
                   )}
                 </p>
               </div>
@@ -650,7 +650,7 @@ function Index() {
                 </h3>
                 <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
                   {t(
-                    "Supervisors mark attendance individually or in bulk squads on mobile. BhaiBiz instantly works out earned commission."
+                    "You or your site supervisor can mark attendance on a phone in seconds. BhaiBiz adds up the commission right away."
                   )}
                 </p>
               </div>
@@ -660,11 +660,11 @@ function Index() {
                   3
                 </span>
                 <h3 className="mt-4 text-lg font-bold text-foreground">
-                  {t("3. Collect Dues, Share Receipts & Export")}
+                  {t("3. Collect Money, Send Receipts & Download")}
                 </h3>
                 <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
                   {t(
-                    "Log payments, send WhatsApp receipts to workers, and export comprehensive audit-ready Excel reports anytime."
+                    "Note down payments, send WhatsApp receipts to workers, and download clean Excel sheets whenever you need."
                   )}
                 </p>
               </div>
@@ -683,7 +683,7 @@ function Index() {
                 {t("Why labour contractors choose BhaiBiz")}
               </h2>
               <p className="mt-3 text-sm text-muted-foreground sm:text-base">
-                {t("Why BhaiBiz beats paper registers and spreadsheets")}
+                {t("See how BhaiBiz compares to paper notebooks and Excel")}
               </p>
             </div>
 
@@ -699,94 +699,94 @@ function Index() {
                 </thead>
                 <tbody className="divide-y divide-border/60">
                   <tr>
-                    <td className="p-4 sm:p-5 font-medium text-foreground">{t("Attendance Speed")}</td>
+                    <td className="p-4 sm:p-5 font-medium text-foreground">{t("Marking Attendance")}</td>
                     <td className="p-4 sm:p-5 text-muted-foreground flex items-center gap-1.5">
                       <X className="h-4 w-4 text-destructive shrink-0" />
-                      {t("Slow, illegible, registers tear or get lost")}
+                      {t("Takes time, hard to read, books tear or get lost")}
                     </td>
                     <td className="p-4 sm:p-5 text-muted-foreground">
-                      {t("Requires laptop, bulky on construction sites")}
+                      {t("Need a laptop, awkward to use at work sites")}
                     </td>
                     <td className="p-4 sm:p-5 bg-primary/5 font-semibold text-primary">
-                      {t("2 taps per worker or 1-tap bulk squad marking on phone")}
+                      {t("2 taps per worker or mark a whole group on your phone")}
                     </td>
                   </tr>
                   <tr>
-                    <td className="p-4 sm:p-5 font-medium text-foreground">{t("Commission Calculations")}</td>
+                    <td className="p-4 sm:p-5 font-medium text-foreground">{t("Commission Math")}</td>
                     <td className="p-4 sm:p-5 text-muted-foreground flex items-center gap-1.5">
                       <X className="h-4 w-4 text-destructive shrink-0" />
-                      {t("Manual math errors, disputes with workers")}
+                      {t("Easy to make mistakes, causes arguments")}
                     </td>
                     <td className="p-4 sm:p-5 text-muted-foreground">
-                      {t("Complex formulas break easily with rate changes")}
+                      {t("Formulas break whenever rates change")}
                     </td>
                     <td className="p-4 sm:p-5 bg-primary/5 font-semibold text-primary">
-                      {t("Instant calculation based on effective agreement dates")}
+                      {t("Adds up automatically using each worker's active rate")}
                     </td>
                   </tr>
                   <tr>
                     <td className="p-4 sm:p-5 font-medium text-foreground">{t("Payment Receipts")}</td>
                     <td className="p-4 sm:p-5 text-muted-foreground flex items-center gap-1.5">
                       <X className="h-4 w-4 text-destructive shrink-0" />
-                      {t("Messy paper slips, easily misplaced")}
+                      {t("Handwritten slips get lost easily")}
                     </td>
                     <td className="p-4 sm:p-5 text-muted-foreground">
-                      {t("No receipt generation mechanism")}
+                      {t("Cannot make or send receipts")}
                     </td>
                     <td className="p-4 sm:p-5 bg-primary/5 font-semibold text-primary">
-                      {t("Instant WhatsApp & thermal Bluetooth receipts")}
+                      {t("Send on WhatsApp or print on a pocket printer")}
                     </td>
                   </tr>
                   <tr>
-                    <td className="p-4 sm:p-5 font-medium text-foreground">{t("Worker Aadhaar Privacy")}</td>
+                    <td className="p-4 sm:p-5 font-medium text-foreground">{t("Aadhaar Safety")}</td>
                     <td className="p-4 sm:p-5 text-muted-foreground flex items-center gap-1.5">
                       <X className="h-4 w-4 text-destructive shrink-0" />
-                      {t("Unsafe physical copies exposed to theft")}
+                      {t("Paper copies can be lost or stolen")}
                     </td>
                     <td className="p-4 sm:p-5 text-muted-foreground">
-                      {t("Plain text spreadsheets risk serious compliance fines")}
+                      {t("Plain files can be copied or leaked")}
                     </td>
                     <td className="p-4 sm:p-5 bg-primary/5 font-semibold text-primary">
-                      {t("Military-grade AES-256 vault; staff see only last 4 digits")}
+                      {t("Locked safely; staff only see the last 4 digits")}
                     </td>
                   </tr>
                   <tr>
-                    <td className="p-4 sm:p-5 font-medium text-foreground">{t("Camp & Room Tracking")}</td>
+                    <td className="p-4 sm:p-5 font-medium text-foreground">{t("Camp & Rooms")}</td>
                     <td className="p-4 sm:p-5 text-muted-foreground flex items-center gap-1.5">
                       <X className="h-4 w-4 text-destructive shrink-0" />
-                      {t("Disorganized handwritten lists")}
+                      {t("Messy lists written on scrap paper")}
                     </td>
                     <td className="p-4 sm:p-5 text-muted-foreground">
-                      {t("Disconnected sheets lead to double-booking")}
+                      {t("Separate sheets cause mix-ups and double booking")}
                     </td>
                     <td className="p-4 sm:p-5 bg-primary/5 font-semibold text-primary">
-                      {t("Built-in camp quarters, room capacities & operator assignments")}
+                      {t("See every camp, room, bed count, and supervisor in one place")}
                     </td>
                   </tr>
                   <tr>
-                    <td className="p-4 sm:p-5 font-medium text-foreground">{t("Staff Access Control")}</td>
+                    <td className="p-4 sm:p-5 font-medium text-foreground">{t("Staff Access")}</td>
                     <td className="p-4 sm:p-5 text-muted-foreground flex items-center gap-1.5">
                       <X className="h-4 w-4 text-destructive shrink-0" />
-                      {t("Anyone can alter or tamper with pages")}
+                      {t("Anyone can erase or change pages")}
                     </td>
                     <td className="p-4 sm:p-5 text-muted-foreground">
-                      {t("Difficult to enforce restricted roles on mobile")}
+                      {t("Hard to limit what staff can see or edit on mobile")}
                     </td>
                     <td className="p-4 sm:p-5 bg-primary/5 font-semibold text-primary">
-                      {t("Owner, Manager, Operator & Accountant permissions with audit log")}
+                      {t("Separate roles for Owner, Manager, Operator & Accountant")}
                     </td>
                   </tr>
                   <tr>
-                    <td className="p-4 sm:p-5 font-medium text-foreground">{t("Financial Reporting")}</td>
+                    <td className="p-4 sm:p-5 font-medium text-foreground">{t("Monthly Accounts")}</td>
                     <td className="p-4 sm:p-5 text-muted-foreground flex items-center gap-1.5">
                       <X className="h-4 w-4 text-destructive shrink-0" />
-                      {t("Hours of tedious manual calculation at month end")}
+                      {t("Hours of adding numbers at month end")}
                     </td>
                     <td className="p-4 sm:p-5 text-muted-foreground">
-                      {t("Manual chart drawing, high formula maintenance")}
+                      {t("Takes time to build sheets and fix formulas")}
                     </td>
                     <td className="p-4 sm:p-5 bg-primary/5 font-semibold text-primary">
-                      {t("5 one-click exportable Excel (.xlsx) and print-ready reports")}
+                      {t("5 ready-made Excel and print reports in one tap")}
                     </td>
                   </tr>
                 </tbody>
@@ -811,73 +811,89 @@ function Index() {
               <Accordion type="single" collapsible className="w-full">
                 <AccordionItem value="item-1">
                   <AccordionTrigger className="text-left font-semibold text-foreground">
-                    What is BhaiBiz and who is it designed for?
+                    {t("What is BhaiBiz and who is it for?")}
                   </AccordionTrigger>
                   <AccordionContent className="text-sm text-muted-foreground leading-relaxed">
-                    BhaiBiz is an all-in-one labour management app and commission ledger designed specifically for labour contractors, manpower agencies, construction subcontractors, and migrant worker camp managers in Kerala and India. It simplifies attendance marking, commission calculations, cash/UPI payment collection, camp accommodation tracking, and financial reporting.
+                    {t(
+                      "BhaiBiz is a simple phone and computer app made for labour contractors, manpower suppliers, and camp managers in Kerala and across India. It helps you mark daily attendance, calculate commissions, track cash and UPI payments, manage worker rooms, and keep Aadhaar details safe."
+                    )}
                   </AccordionContent>
                 </AccordionItem>
 
                 <AccordionItem value="item-2">
                   <AccordionTrigger className="text-left font-semibold text-foreground">
-                    How does BhaiBiz calculate worker commission automatically?
+                    {t("How does BhaiBiz calculate worker commission?")}
                   </AccordionTrigger>
                   <AccordionContent className="text-sm text-muted-foreground leading-relaxed">
-                    Whenever a supervisor marks a worker as "Worked" on a date, BhaiBiz identifies the commission rate agreement active for that date and automatically credits the commission ledger. Agreement rates carry effective start dates, which means modifying a rate never retroactively rewrites or alters previous earned days.
+                    {t(
+                      "Whenever you or your supervisor mark a worker as 'Worked' for a day, BhaiBiz checks their rate for that day and adds it to their account automatically. If you change a worker's rate later, older days stay exactly as they were."
+                    )}
                   </AccordionContent>
                 </AccordionItem>
 
                 <AccordionItem value="item-3">
                   <AccordionTrigger className="text-left font-semibold text-foreground">
-                    Can field supervisors see workers' full 12-digit Aadhaar numbers?
+                    {t("Can site supervisors see full 12-digit Aadhaar numbers?")}
                   </AccordionTrigger>
                   <AccordionContent className="text-sm text-muted-foreground leading-relaxed">
-                    No. All Aadhaar numbers in BhaiBiz are encrypted using bank-grade AES-GCM 256-bit encryption with cryptographic HMAC hashing. Field staff and supervisors can only view masked numbers (e.g., •••• •••• 1234). Only the verified company owner has authorization to reveal the full number.
+                    {t(
+                      "No. Aadhaar numbers are locked and hidden for privacy. Site staff only see the last 4 digits (like •••• •••• 1234). Only the company owner can view the full 12 digits."
+                    )}
                   </AccordionContent>
                 </AccordionItem>
 
                 <AccordionItem value="item-4">
                   <AccordionTrigger className="text-left font-semibold text-foreground">
-                    Can I print receipts or share them on WhatsApp?
+                    {t("Can I print receipts or send them on WhatsApp?")}
                   </AccordionTrigger>
                   <AccordionContent className="text-sm text-muted-foreground leading-relaxed">
-                    Yes. When you record a payment (Cash, UPI, or Bank), BhaiBiz automatically generates a uniquely sequenced digital receipt (e.g. BB-2026-0001). You can share it to the worker or site owner directly via WhatsApp in one tap, or print it to any Bluetooth thermal printer or standard printer.
+                    {t(
+                      "Yes. Every time you record a Cash, UPI, or Bank payment, BhaiBiz creates a numbered receipt (like BB-2026-0001). You can send it on WhatsApp in one tap or print it using a Bluetooth pocket printer or normal printer."
+                    )}
                   </AccordionContent>
                 </AccordionItem>
 
                 <AccordionItem value="item-5">
                   <AccordionTrigger className="text-left font-semibold text-foreground">
-                    How does BhaiBiz manage worker accommodations and camps?
+                    {t("How does BhaiBiz handle worker camps and rooms?")}
                   </AccordionTrigger>
                   <AccordionContent className="text-sm text-muted-foreground leading-relaxed">
-                    BhaiBiz includes dedicated accommodation management. You can record camps, rented quarters, and individual rooms, track total bed capacity, allocate workers to specific rooms, and assign site operators to monitor each accommodation.
+                    {t(
+                      "You can add your camps, rented houses, and rooms in the app, see how many beds are free, assign workers to their rooms, and put a supervisor in charge of each place."
+                    )}
                   </AccordionContent>
                 </AccordionItem>
 
                 <AccordionItem value="item-6">
                   <AccordionTrigger className="text-left font-semibold text-foreground">
-                    Do my field supervisors need email accounts to sign in?
+                    {t("Do my site supervisors need an email ID to log in?")}
                   </AccordionTrigger>
                   <AccordionContent className="text-sm text-muted-foreground leading-relaxed">
-                    No. BhaiBiz provides zero-friction staff provisioning. Company owners can create accounts with a simple username and password on the spot. Supervisors do not need email addresses or email confirmation links to begin marking attendance.
+                    {t(
+                      "No. You can create a login for your staff right away using just a simple username and password. They don't need an email address or any verification link to start marking attendance."
+                    )}
                   </AccordionContent>
                 </AccordionItem>
 
                 <AccordionItem value="item-7">
                   <AccordionTrigger className="text-left font-semibold text-foreground">
-                    Can I export my attendance and financial records to Excel?
+                    {t("Can I download my attendance and money records to Excel?")}
                   </AccordionTrigger>
                   <AccordionContent className="text-sm text-muted-foreground leading-relaxed">
-                    Yes. BhaiBiz provides 5 real-time reports: Net Outstanding Due, Daily Attendance Log, Work Commission Earned, Payment Receipts Register, and Advance Loans & Repayments. All 5 can be downloaded as formatted Excel (.xlsx) files or printed directly to PDF at any time.
+                    {t(
+                      "Yes. BhaiBiz gives you 5 ready-to-use reports: Balance Due, Daily Attendance, Commission Earned, Payment Receipts, and Advance Loans. You can download any of them as an Excel (.xlsx) file or print them as a PDF anytime."
+                    )}
                   </AccordionContent>
                 </AccordionItem>
 
                 <AccordionItem value="item-8">
                   <AccordionTrigger className="text-left font-semibold text-foreground">
-                    Does BhaiBiz support Malayalam (മലയാളം)?
+                    {t("Does BhaiBiz work in Malayalam (മലയാളം)?")}
                   </AccordionTrigger>
                   <AccordionContent className="text-sm text-muted-foreground leading-relaxed">
-                    Yes! BhaiBiz is fully bilingual and provides complete native Malayalam (മലയാളം) language support alongside English. You can switch between Malayalam and English with a single tap in the navigation bar.
+                    {t(
+                      "Yes! BhaiBiz works in both Malayalam (മലയാളം) and English. You can switch languages anytime with one tap at the top of the screen."
+                    )}
                   </AccordionContent>
                 </AccordionItem>
               </Accordion>
@@ -893,7 +909,7 @@ function Index() {
               {t("Ready to run your labour supply business with confidence?")}
             </h2>
             <p className="mt-4 text-base sm:text-lg text-primary-foreground/90 max-w-2xl mx-auto">
-              {t("Join labour contractors across Kerala and India who trust BhaiBiz every day.")}
+              {t("Join labour contractors across Kerala and India who use BhaiBiz every day.")}
             </p>
             <div className="mt-8 flex flex-wrap justify-center gap-4">
               <Button
@@ -909,7 +925,7 @@ function Index() {
               </Button>
             </div>
             <p className="mt-4 text-xs text-primary-foreground/75">
-              100% Free Trial • No Credit Card Required • Instant Setup
+              {t("Free Trial • No Card Needed • Ready in 1 Minute")}
             </p>
           </div>
         </section>
@@ -929,7 +945,7 @@ function Index() {
                 </span>
               </div>
               <p className="mt-3 text-xs leading-relaxed">
-                The smart daily attendance register and commission ledger for labour contractors, manpower agencies, and worker camp managers.
+                {t("A simple daily attendance and commission book for labour contractors and camp managers.")}
               </p>
               <div className="mt-4 flex items-center gap-2">
                 <LanguageSelect className="h-8 text-xs w-28" />
@@ -944,28 +960,28 @@ function Index() {
                 <li><a href="#features" className="hover:text-foreground">{t("Daily attendance")}</a></li>
                 <li><a href="#features" className="hover:text-foreground">{t("Automatic Commission")}</a></li>
                 <li><a href="#features" className="hover:text-foreground">{t("WhatsApp Receipts")}</a></li>
-                <li><a href="#security" className="hover:text-foreground">{t("Encrypted Aadhaar")}</a></li>
-                <li><a href="#accommodations" className="hover:text-foreground">{t("Camp Allocation")}</a></li>
+                <li><a href="#security" className="hover:text-foreground">{t("Safe Aadhaar")}</a></li>
+                <li><a href="#accommodations" className="hover:text-foreground">{t("Camp Rooms")}</a></li>
                 <li><a href="#reports" className="hover:text-foreground">{t("Excel Reports")}</a></li>
               </ul>
             </div>
 
             <div>
               <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground">
-                Company & Security
+                {t("Safety & Help")}
               </h3>
               <ul className="mt-3 space-y-2 text-xs">
-                <li><a href="#security" className="hover:text-foreground">AES-256 Vault</a></li>
-                <li><a href="#security" className="hover:text-foreground">Row-Level Security</a></li>
-                <li><a href="#comparison" className="hover:text-foreground">Why BhaiBiz</a></li>
-                <li><a href="#faq" className="hover:text-foreground">FAQ & Knowledge Base</a></li>
+                <li><a href="#security" className="hover:text-foreground">{t("Safe Aadhaar")}</a></li>
+                <li><a href="#security" className="hover:text-foreground">{t("Private Data")}</a></li>
+                <li><a href="#comparison" className="hover:text-foreground">{t("Why BhaiBiz")}</a></li>
+                <li><a href="#faq" className="hover:text-foreground">{t("Common Questions")}</a></li>
                 <li><a href="/llms.txt" className="hover:text-foreground">llms.txt (AI Search Spec)</a></li>
               </ul>
             </div>
 
             <div>
               <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground">
-                Get Started
+                {t("Get Started")}
               </h3>
               <ul className="mt-3 space-y-2 text-xs">
                 <li><Link to="/auth" className="hover:text-foreground">{t("Sign in")}</Link></li>
@@ -978,7 +994,7 @@ function Index() {
           <div className="mt-8 border-t border-border pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px]">
             <p>© {new Date().getFullYear()} BhaiBiz. All rights reserved.</p>
             <p className="text-muted-foreground/80">
-              Built with precision for labour contractors in Kerala & across India.
+              {t("Made for labour contractors in Kerala & across India.")}
             </p>
           </div>
         </div>

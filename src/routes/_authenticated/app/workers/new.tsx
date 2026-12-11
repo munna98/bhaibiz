@@ -120,9 +120,17 @@ function NewWorkerPage() {
         },
       });
       const problems: string[] = [];
-      if (photo) await uploadWorkerPhoto(active.company_id, id, photo).catch(() => problems.push("photo"));
-      if (docs.front) await uploadAadhaarDoc(active.company_id, id, docs.front, "Front").catch(() => problems.push("Aadhaar front copy"));
-      if (docs.back) await uploadAadhaarDoc(active.company_id, id, docs.back, "Back").catch(() => problems.push("Aadhaar back copy"));
+      const uploads: Promise<void>[] = [];
+      if (photo) {
+        uploads.push(uploadWorkerPhoto(active.company_id, id, photo).then(() => undefined).catch(() => { problems.push("photo"); }));
+      }
+      if (docs.front) {
+        uploads.push(uploadAadhaarDoc(active.company_id, id, docs.front, "Front").catch(() => { problems.push("Aadhaar front copy"); }));
+      }
+      if (docs.back) {
+        uploads.push(uploadAadhaarDoc(active.company_id, id, docs.back, "Back").catch(() => { problems.push("Aadhaar back copy"); }));
+      }
+      if (uploads.length > 0) await Promise.all(uploads);
       await qc.invalidateQueries({ queryKey: ["workers", active.company_id] });
       await qc.invalidateQueries({ queryKey: ["photo-urls", active.company_id] });
       await qc.invalidateQueries({ queryKey: ["balances", active.company_id] });

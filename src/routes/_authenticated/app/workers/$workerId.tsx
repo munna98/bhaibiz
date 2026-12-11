@@ -640,6 +640,7 @@ function StatusDialog({ worker, open, onOpenChange }: { worker: Worker; open: bo
     onOpenChange(false);
     qc.invalidateQueries({ queryKey: ["workers", worker.company_id] });
     qc.invalidateQueries({ queryKey: ["worker-status-history", worker.id] });
+    qc.invalidateQueries({ queryKey: ["company-status-history", worker.company_id] });
     qc.invalidateQueries({ queryKey: ["reports"] });
     qc.invalidateQueries({ queryKey: ["balances"] });
     qc.invalidateQueries({ queryKey: ["attendance"] });

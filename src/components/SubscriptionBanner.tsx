@@ -5,6 +5,7 @@ import {
   SUPPORT_WHATSAPP_LINK,
 } from "@/lib/subscription";
 import { Button } from "@/components/ui/button";
+import { useT } from "@/lib/i18n";
 
 interface SubscriptionBannerProps {
   status: SubscriptionStatus;
@@ -12,6 +13,7 @@ interface SubscriptionBannerProps {
 }
 
 export function SubscriptionBanner({ status, companyName }: SubscriptionBannerProps) {
+  const t = useT();
   if (!status.showOwnerBanner || !status.message) return null;
 
   const isDanger = status.bannerTone === "danger";
@@ -49,7 +51,7 @@ export function SubscriptionBanner({ status, companyName }: SubscriptionBannerPr
           >
             <a href={`tel:${SUPPORT_PHONE}`} className="inline-flex items-center gap-1.5">
               <Phone className="h-3.5 w-3.5" />
-              <span>Call {SUPPORT_PHONE}</span>
+              <span>{t("Call")} {SUPPORT_PHONE}</span>
             </a>
           </Button>
 
@@ -66,7 +68,7 @@ export function SubscriptionBanner({ status, companyName }: SubscriptionBannerPr
               className="inline-flex items-center gap-1.5"
             >
               <MessageSquare className="h-3.5 w-3.5" />
-              <span>WhatsApp Support</span>
+              <span>{t("WhatsApp Support")}</span>
             </a>
           </Button>
         </div>

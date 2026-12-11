@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -124,7 +125,6 @@ function AadhaarSlot({
         ref={inputRef}
         type="file"
         accept="image/*"
-        capture="environment"
         className="sr-only"
         data-testid={isFront ? "aadhaar-front-input" : "aadhaar-back-input"}
         {...(isFront ? { "data-testid-legacy": "aadhaar-copy-input" } : {})}
@@ -136,6 +136,7 @@ function AadhaarSlot({
         <div
           role="button"
           tabIndex={0}
+          aria-label={isFront ? t("Upload front side") : t("Upload back side")}
           onClick={() => inputRef.current?.click()}
           onKeyDown={(e) => {
             if (e.key === "Enter" || e.key === " ") {
@@ -288,6 +289,9 @@ export function AadhaarCopyPicker({
               <DialogTitle className="truncate text-base font-medium">
                 {enlargeState.file.name}
               </DialogTitle>
+              <DialogDescription className="sr-only">
+                {t("Aadhaar copy preview")}
+              </DialogDescription>
             </DialogHeader>
             <div className="relative flex-1 overflow-auto rounded-lg bg-muted/30 p-2 flex items-center justify-center">
               <img

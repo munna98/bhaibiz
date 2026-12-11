@@ -57,10 +57,10 @@ function Onboarding() {
       });
       if (error) throw error;
       setActiveCompanyId(data as string);
-      await supabase.auth.signOut();
-      qc.clear();
-      toast.success(t("Company created! Please sign in to continue."));
-      navigate({ to: "/auth" });
+      await supabase.auth.refreshSession().catch(() => null);
+      await qc.invalidateQueries({ queryKey: ["my-memberships"] });
+      toast.success(t("Company created!"));
+      navigate({ to: "/app" });
     } catch (err) {
       toast.error((err as Error).message);
     } finally {

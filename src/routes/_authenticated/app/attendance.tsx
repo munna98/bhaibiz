@@ -20,6 +20,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { myMembershipsQuery, myProfileQuery, pickActive } from "@/lib/company";
 import {
   agreementsQuery,
+  companyStatusHistoryQuery,
   formatDate,
   formatINR,
   photosQuery,
@@ -64,7 +65,6 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
-import { reportsQuery } from "@/lib/reports";
 import { workerActiveOn } from "@/lib/report-data";
 import {
   balancesQuery,
@@ -123,6 +123,7 @@ export const Route = createFileRoute("/_authenticated/app/attendance")({
         context.queryClient.ensureQueryData(workersQuery(active.company_id)),
         context.queryClient.ensureQueryData(accommodationsQuery(active.company_id)),
         context.queryClient.ensureQueryData(agreementsQuery(active.company_id)),
+        context.queryClient.ensureQueryData(companyStatusHistoryQuery(active.company_id)),
       ];
       if (active.role === "operator" && profile?.id) {
         promises.push(
@@ -253,7 +254,7 @@ function AttendancePage() {
   }, [isOperator, role, accs.data, opAccs.data]);
 
   const att = useQuery(attendanceOnQuery(cid, date));
-  const history = useQuery(reportsQuery(cid, today));
+  const history = useQuery(companyStatusHistoryQuery(cid));
   const balances = useQuery(balancesQuery(cid));
   const coll = useQuery(collectedOnQuery(cid, date));
   const dailyPayments = useQuery(dailyPaymentsQuery(cid, date));
@@ -317,7 +318,7 @@ function AttendancePage() {
     }
     return rates;
   }, [agreements.data, date]);
-  const marks = att.data?.byWorker ?? {};
+  const marks = useMemo(() => att.data?.byWorker ?? {}, [att.data?.byWorker]);
   const editable = canEditDate(role, date, today);
 
   const list = useMemo(
@@ -326,7 +327,7 @@ function AttendancePage() {
         .filter(
           (w) =>
             w.joining_date <= date &&
-            (workerActiveOn(w, date, history.data?.history ?? []) || marks[w.id]) &&
+            (workerActiveOn(w, date, history.data ?? []) || marks[w.id]) &&
             (accFilter === "all" || w.accommodation_id === accFilter),
         )
         .sort(
@@ -337,31 +338,34 @@ function AttendancePage() {
     [workers, date, marks, history.data, accFilter],
   );
   const markOf = (id: string): Mark => marks[id] ?? "pending";
-  const sum = summarize(list.map((w) => markOf(w.id)));
-  const shown = list.filter((w) => {
-    if (statusFilter === "worked" && markOf(w.id) !== "worked") return false;
-    if (statusFilter === "not_worked" && markOf(w.id) !== "not_worked") return false;
-    if (statusFilter === "pending" && markOf(w.id) !== "pending") return false;
-    if (
-      statusFilter === "earned" &&
-      markOf(w.id) !== "worked" &&
-      !(dailyPayments.data?.entriesByWorker[w.id]?.amount ?? 0)
-    )
-      return false;
-    if (
-      statusFilter === "collected" &&
-      !(dailyPayments.data?.paymentsByWorker[w.id]?.totalPaid ?? 0)
-    )
-      return false;
-
+  const sum = useMemo(() => summarize(list.map((w) => marks[w.id] ?? "pending")), [list, marks]);
+  const shown = useMemo(() => {
     const s = q.trim().toLowerCase();
-    return (
-      !s ||
-      w.full_name.toLowerCase().includes(s) ||
-      w.worker_code.toLowerCase().includes(s) ||
-      w.mobile.includes(s)
-    );
-  });
+    return list.filter((w) => {
+      const m = marks[w.id] ?? "pending";
+      if (statusFilter === "worked" && m !== "worked") return false;
+      if (statusFilter === "not_worked" && m !== "not_worked") return false;
+      if (statusFilter === "pending" && m !== "pending") return false;
+      if (
+        statusFilter === "earned" &&
+        m !== "worked" &&
+        !(dailyPayments.data?.entriesByWorker[w.id]?.amount ?? 0)
+      )
+        return false;
+      if (
+        statusFilter === "collected" &&
+        !(dailyPayments.data?.paymentsByWorker[w.id]?.totalPaid ?? 0)
+      )
+        return false;
+
+      return (
+        !s ||
+        w.full_name.toLowerCase().includes(s) ||
+        w.worker_code.toLowerCase().includes(s) ||
+        w.mobile.includes(s)
+      );
+    });
+  }, [list, marks, statusFilter, dailyPayments.data, q]);
 
   const paths = useMemo(
     () => workers.map((w) => w.photo_path).filter((p): p is string => !!p),
@@ -385,8 +389,28 @@ function AttendancePage() {
       });
       if (error) throw error;
     },
+    onMutate: async (v) => {
+      const key = ["attendance", cid, date];
+      await qc.cancelQueries({ queryKey: key });
+      const prev = qc.getQueryData<{ byWorker: Record<string, AttendanceStatus>; earned: number }>(key);
+      if (prev) {
+        const prevStatus = prev.byWorker[v.workerId];
+        const rate = dailyRateByWorker[v.workerId] ?? 0;
+        let nextEarned = prev.earned;
+        if (prevStatus !== "worked" && v.status === "worked") nextEarned += rate;
+        else if (prevStatus === "worked" && v.status !== "worked") nextEarned = Math.max(0, nextEarned - rate);
+        qc.setQueryData(key, {
+          byWorker: { ...prev.byWorker, [v.workerId]: v.status },
+          earned: nextEarned,
+        });
+      }
+      return { prev, key };
+    },
     onSuccess: refresh,
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error, _v, ctx) => {
+      if (ctx?.prev) qc.setQueryData(ctx.key, ctx.prev);
+      toast.error(e.message);
+    },
   });
 
   const bulk = useMutation({

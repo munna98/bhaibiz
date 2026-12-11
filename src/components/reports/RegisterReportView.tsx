@@ -230,12 +230,12 @@ export function RegisterReportView({
               <thead className="bg-muted/70 text-muted-foreground sticky top-0 z-10 border-b">
                 <tr>
                   {/* Sticky Worker Columns */}
-                  <th className="sticky left-0 z-20 bg-muted px-2.5 py-2 font-bold text-foreground border-r w-[80px] min-w-[80px]">
+                  <th className="sticky left-0 z-20 bg-muted px-2 py-2 font-bold text-foreground border-r w-[64px] min-w-[64px] sm:w-[80px] sm:min-w-[80px] sm:px-2.5">
                     {t("ID")}
                   </th>
                   <th
                     ref={workerHeaderRef}
-                    className="sticky left-[80px] z-20 bg-muted px-3 py-2 font-bold text-foreground border-r w-[150px] min-w-[150px] shadow-xs"
+                    className="sticky left-[64px] sm:left-[80px] z-20 bg-muted px-2.5 py-2 font-bold text-foreground border-r w-[120px] min-w-[120px] sm:w-[150px] sm:min-w-[150px] sm:px-3 shadow-xs"
                   >
                     {t("Worker")}
                   </th>
@@ -279,16 +279,16 @@ export function RegisterReportView({
                 {result.workers.map((w) => (
                   <tr key={w.worker.id} className="transition-colors hover:bg-muted/30">
                     {/* Sticky Worker Code */}
-                    <td className="sticky left-0 z-10 bg-card px-2.5 py-2 font-mono text-[11px] text-muted-foreground border-r">
+                    <td className="sticky left-0 z-10 bg-card px-2 py-2 font-mono text-[11px] text-muted-foreground border-r sm:px-2.5">
                       {w.worker.worker_code}
                     </td>
 
                     {/* Sticky Worker Name */}
-                    <td className="sticky left-[80px] z-10 bg-card px-3 py-2 border-r shadow-xs">
+                    <td className="sticky left-[64px] sm:left-[80px] z-10 bg-card px-2.5 py-2 border-r shadow-xs sm:px-3">
                       <Link
                         to="/app/workers/$workerId"
                         params={{ workerId: w.worker.id }}
-                        className="font-semibold text-primary hover:underline truncate block max-w-[135px]"
+                        className="font-semibold text-primary hover:underline truncate block max-w-[105px] sm:max-w-[135px]"
                         title={w.worker.full_name}
                       >
                         {w.worker.full_name}
@@ -304,9 +304,18 @@ export function RegisterReportView({
                       return (
                         <td
                           key={day.date}
+                          role="button"
+                          tabIndex={0}
+                          aria-label={`${w.worker.full_name}, ${formatDate(day.date)}: ${isWorked ? t("Present (X)") : isNotWorked ? t("Absent (A)") : t("No entry")}`}
                           onClick={() => setSelectedCell({ worker: w.worker, day })}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              setSelectedCell({ worker: w.worker, day });
+                            }
+                          }}
                           className={cn(
-                            "cursor-pointer border-r px-1 py-1.5 text-center transition-colors hover:bg-muted/60",
+                            "cursor-pointer border-r px-1 py-1.5 text-center transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary",
                             isWorked && "bg-emerald-500/10",
                             isNotWorked && "bg-rose-500/15",
                             !isWorked && !isNotWorked && day.isSunday && "bg-indigo-500/[0.05]",
@@ -322,7 +331,7 @@ export function RegisterReportView({
                                 </span>
                                 {day.earnedPaise > 0 && (
                                   <span className="text-[10px] text-foreground/80 font-medium">
-                                    ₹{Math.round(day.earnedPaise / 100)}
+                                    {formatINR(day.earnedPaise)}
                                   </span>
                                 )}
                               </div>
@@ -331,14 +340,14 @@ export function RegisterReportView({
                                 A
                               </span>
                             ) : (
-                              <span className="text-muted-foreground/30 font-mono text-[11px]">—</span>
+                              <span className="text-muted-foreground/60 font-mono text-[11px]">—</span>
                             )}
 
                             {/* Cash Collected Indicator */}
                             {hasCash && (
                               <div className="mt-0.5 inline-flex items-center gap-0.5 text-[9px] font-semibold text-slate-700 dark:text-slate-200 bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 px-1 rounded leading-tight whitespace-nowrap">
                                 <Banknote className="h-2.5 w-2.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                                <span>₹{Math.round(day.cashCollectedPaise / 100)}</span>
+                                <span>{formatINR(day.cashCollectedPaise)}</span>
                               </div>
                             )}
                           </div>
@@ -369,10 +378,10 @@ export function RegisterReportView({
               {/* Table Footer with Column Totals */}
               <tfoot className="border-t-2 bg-muted/70 font-semibold text-foreground">
                 <tr>
-                  <td className="sticky left-0 z-10 bg-muted px-2.5 py-2 font-bold border-r">
+                  <td className="sticky left-0 z-10 bg-muted px-2 py-2 font-bold border-r sm:px-2.5">
                     {t("Daily Total")}
                   </td>
-                  <td className="sticky left-[80px] z-10 bg-muted px-3 py-2 font-bold border-r shadow-xs">
+                  <td className="sticky left-[64px] sm:left-[80px] z-10 bg-muted px-2.5 py-2 font-bold border-r shadow-xs sm:px-3">
                     {t("Summary")}
                   </td>
 
@@ -389,13 +398,13 @@ export function RegisterReportView({
                       </div>
                       {s.totalEarnedPaise > 0 && (
                         <div className="text-foreground/80 font-medium">
-                          ₹{Math.round(s.totalEarnedPaise / 100)}
+                          {formatINR(s.totalEarnedPaise)}
                         </div>
                       )}
                       {s.totalCashCollectedPaise > 0 && (
                         <div className="inline-flex items-center justify-center gap-0.5 font-bold text-emerald-700 dark:text-emerald-300">
                           <Banknote className="h-2.5 w-2.5 shrink-0" />
-                          <span>₹{Math.round(s.totalCashCollectedPaise / 100)}</span>
+                          <span>{formatINR(s.totalCashCollectedPaise)}</span>
                         </div>
                       )}
                     </td>

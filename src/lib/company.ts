@@ -36,13 +36,22 @@ export type MyMembership = {
   };
 };
 
+let acceptedInvitesForUser: string | null = null;
+
 export const myMembershipsQuery = () =>
   queryOptions({
     queryKey: ["my-memberships"],
+    staleTime: 5 * 60 * 1000,
     queryFn: async (): Promise<MyMembership[]> => {
       const { data: u } = await supabase.auth.getUser();
-      if (!u.user) return [];
-      await supabase.rpc("accept_my_invites");
+      if (!u.user) {
+        acceptedInvitesForUser = null;
+        return [];
+      }
+      if (acceptedInvitesForUser !== u.user.id) {
+        await supabase.rpc("accept_my_invites");
+        acceptedInvitesForUser = u.user.id;
+      }
       const { data, error } = await supabase
         .from("memberships")
         .select(
@@ -58,6 +67,7 @@ export const myMembershipsQuery = () =>
 export const myProfileQuery = () =>
   queryOptions({
     queryKey: ["my-profile"],
+    staleTime: 5 * 60 * 1000,
     queryFn: async () => {
       const { data: u } = await supabase.auth.getUser();
       if (!u.user) return null;

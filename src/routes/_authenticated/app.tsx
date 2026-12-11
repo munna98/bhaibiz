@@ -399,15 +399,18 @@ function ShellContent({
             </div>
           )}
         </div>
-        <Button
-          size="icon"
-          variant="ghost"
-          aria-label={t("Sign out")}
-          onClick={onSignOut}
-          className="hover:bg-sidebar-accent hover:text-sidebar-foreground"
-        >
-          <LogOut className="h-4 w-4" />
-        </Button>
+        <div className="flex items-center gap-2 shrink-0">
+          <LanguageSelect className="h-8 text-xs text-sidebar-foreground" />
+          <Button
+            size="icon"
+            variant="ghost"
+            aria-label={t("Sign out")}
+            onClick={onSignOut}
+            className="hover:bg-sidebar-accent hover:text-sidebar-foreground"
+          >
+            <LogOut className="h-4 w-4" />
+          </Button>
+        </div>
       </header>
 
       <div className="flex-1 flex flex-col min-w-0">

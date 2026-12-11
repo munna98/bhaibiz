@@ -91,20 +91,61 @@ export function BalanceExposureView({
 
     const toDateMs = new Date(`${to}T00:00:00Z`).getTime();
 
+    // Pre-group arrays by worker_id in O(N) instead of scanning per worker
+    const earnedByWorker = new Map<string, number>();
+    const collectedByWorker = new Map<string, number>();
+    const adjustedByWorker = new Map<string, number>();
+    const lastWorkByWorker = new Map<string, string>();
+    const lastPayByWorker = new Map<string, string>();
+    const givenByWorker = new Map<string, number>();
+    const repaidByWorker = new Map<string, number>();
+
+    if (kind === "outstanding") {
+      for (const c of data.commission) {
+        if (c.work_date <= to) {
+          earnedByWorker.set(c.worker_id, (earnedByWorker.get(c.worker_id) ?? 0) + c.amount_paise);
+        }
+      }
+      for (const p of data.payments) {
+        if (p.paid_on <= to && !p.voided_at) {
+          collectedByWorker.set(p.worker_id, (collectedByWorker.get(p.worker_id) ?? 0) + p.amount_paise);
+          const prev = lastPayByWorker.get(p.worker_id);
+          if (!prev || p.paid_on > prev) lastPayByWorker.set(p.worker_id, p.paid_on);
+        }
+      }
+      for (const a of data.adjustments) {
+        if (a.on_date <= to) {
+          const delta = a.kind === "debit" ? -a.amount_paise : a.amount_paise;
+          adjustedByWorker.set(a.worker_id, (adjustedByWorker.get(a.worker_id) ?? 0) + delta);
+        }
+      }
+      for (const att of data.attendance) {
+        if (att.status === "worked" && att.work_date <= to) {
+          const prev = lastWorkByWorker.get(att.worker_id);
+          if (!prev || att.work_date > prev) lastWorkByWorker.set(att.worker_id, att.work_date);
+        }
+      }
+    } else {
+      for (const adv of data.advances) {
+        if (adv.given_on <= to) {
+          givenByWorker.set(adv.worker_id, (givenByWorker.get(adv.worker_id) ?? 0) + adv.amount_paise);
+        }
+      }
+      for (const rep of data.repayments) {
+        if (rep.paid_on <= to) {
+          repaidByWorker.set(rep.worker_id, (repaidByWorker.get(rep.worker_id) ?? 0) + rep.amount_paise);
+        }
+      }
+    }
+
     const result: WorkerBalanceRow[] = [];
 
     for (const w of workers) {
       if (kind === "outstanding") {
         const opening = w.opening_balance_paise ?? 0;
-        const earned = data.commission
-          .filter((c) => c.worker_id === w.id && c.work_date <= to)
-          .reduce((s, c) => s + c.amount_paise, 0);
-        const collected = data.payments
-          .filter((p) => p.worker_id === w.id && p.paid_on <= to && !p.voided_at)
-          .reduce((s, p) => s + p.amount_paise, 0);
-        const adjusted = data.adjustments
-          .filter((a) => a.worker_id === w.id && a.on_date <= to)
-          .reduce((s, a) => s + (a.kind === "debit" ? -a.amount_paise : a.amount_paise), 0);
+        const earned = earnedByWorker.get(w.id) ?? 0;
+        const collected = collectedByWorker.get(w.id) ?? 0;
+        const adjusted = adjustedByWorker.get(w.id) ?? 0;
         const netDue = Math.max(0, opening + earned - collected - adjusted);
 
         const totalEarnedAndOpening = earned + opening;
@@ -113,12 +154,7 @@ export function BalanceExposureView({
             ? Math.min(100, Math.round((collected / totalEarnedAndOpening) * 100))
             : 100;
 
-        // Find last work date
-        const workedDates = data.attendance
-          .filter((a) => a.worker_id === w.id && a.status === "worked" && a.work_date <= to)
-          .map((a) => a.work_date)
-          .sort();
-        const lastWorkDate = workedDates.length > 0 ? workedDates[workedDates.length - 1]! : null;
+        const lastWorkDate = lastWorkByWorker.get(w.id) ?? null;
 
         let daysSinceWork: number | null = null;
         if (lastWorkDate) {
@@ -126,12 +162,7 @@ export function BalanceExposureView({
           daysSinceWork = Math.max(0, Math.round((toDateMs - lastMs) / 86400000));
         }
 
-        // Find last payment date
-        const paidDates = data.payments
-          .filter((p) => p.worker_id === w.id && p.paid_on <= to && !p.voided_at)
-          .map((p) => p.paid_on)
-          .sort();
-        const lastPaymentDate = paidDates.length > 0 ? paidDates[paidDates.length - 1]! : null;
+        const lastPaymentDate = lastPayByWorker.get(w.id) ?? null;
 
         // Cohort determination:
         // High Risk: Dues > 0 and (inactive or no work in 7+ days or dues > ₹4,000 with low work)
@@ -162,12 +193,8 @@ export function BalanceExposureView({
         });
       } else {
         // Advances
-        const given = data.advances
-          .filter((a) => a.worker_id === w.id && a.given_on <= to)
-          .reduce((s, a) => s + a.amount_paise, 0);
-        const repaid = data.repayments
-          .filter((r) => r.worker_id === w.id && r.paid_on <= to)
-          .reduce((s, r) => s + r.amount_paise, 0);
+        const given = givenByWorker.get(w.id) ?? 0;
+        const repaid = repaidByWorker.get(w.id) ?? 0;
         const balance = Math.max(0, given - repaid);
         const repaidRate = given > 0 ? Math.min(100, Math.round((repaid / given) * 100)) : 100;
 
@@ -244,30 +271,39 @@ export function BalanceExposureView({
             type="button"
             size="sm"
             variant={filterCohort === "risk" ? "default" : "outline"}
-            className="h-7 text-xs px-2.5 font-medium gap-1 text-rose-700 dark:text-rose-300"
+            className={cn(
+              "h-7 text-xs px-2.5 font-medium gap-1",
+              filterCohort !== "risk" && "text-rose-700 dark:text-rose-300",
+            )}
             onClick={() => setFilterCohort("risk")}
           >
-            <ShieldAlert className="h-3.5 w-3.5 text-rose-500" />
+            <ShieldAlert className={cn("h-3.5 w-3.5", filterCohort !== "risk" && "text-rose-500")} />
             <span>{t("High Exposure / Flight Risk")} ({cohortCounts.risk})</span>
           </Button>
           <Button
             type="button"
             size="sm"
             variant={filterCohort === "active_due" ? "default" : "outline"}
-            className="h-7 text-xs px-2.5 font-medium gap-1 text-amber-700 dark:text-amber-300"
+            className={cn(
+              "h-7 text-xs px-2.5 font-medium gap-1",
+              filterCohort !== "active_due" && "text-amber-700 dark:text-amber-300",
+            )}
             onClick={() => setFilterCohort("active_due")}
           >
-            <Coins className="h-3.5 w-3.5 text-amber-500" />
+            <Coins className={cn("h-3.5 w-3.5", filterCohort !== "active_due" && "text-amber-500")} />
             <span>{t("Active Revolving")} ({cohortCounts.active_due})</span>
           </Button>
           <Button
             type="button"
             size="sm"
             variant={filterCohort === "settled" ? "default" : "outline"}
-            className="h-7 text-xs px-2.5 font-medium gap-1 text-emerald-700 dark:text-emerald-300"
+            className={cn(
+              "h-7 text-xs px-2.5 font-medium gap-1",
+              filterCohort !== "settled" && "text-emerald-700 dark:text-emerald-300",
+            )}
             onClick={() => setFilterCohort("settled")}
           >
-            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
+            <CheckCircle2 className={cn("h-3.5 w-3.5", filterCohort !== "settled" && "text-emerald-500")} />
             <span>{t("Settled / Clear")} ({cohortCounts.settled})</span>
           </Button>
         </div>
@@ -534,29 +570,32 @@ export function BalanceExposureView({
                   <Receipt className="h-3.5 w-3.5" />
                 </h4>
                 <div className="max-h-[220px] overflow-y-auto divide-y rounded-lg border text-xs">
-                  {data.payments
-                    .filter((p) => p.worker_id === selectedWorker.worker.id && !p.voided_at && p.paid_on <= to)
-                    .sort((a, b) => b.paid_on.localeCompare(a.paid_on))
-                    .map((p) => (
-                      <div key={p.id} className="flex items-center justify-between p-2.5">
-                        <div>
-                          <div className="font-semibold text-foreground">
-                            {formatINR(p.amount_paise)}
-                          </div>
-                          <div className="text-[11px] text-muted-foreground">
-                            {formatDate(p.paid_on)} · {p.receipt_no}
-                          </div>
-                        </div>
-                        <Badge variant="outline" className="capitalize text-[10px]">
-                          {t(p.method)}
-                        </Badge>
+                  {(() => {
+                    const cleared = data.payments
+                      .filter((p) => p.worker_id === selectedWorker.worker.id && !p.voided_at && p.paid_on <= to)
+                      .sort((a, b) => b.paid_on.localeCompare(a.paid_on));
+                    return cleared.length === 0 ? (
+                      <div className="p-4 text-center text-muted-foreground">
+                        {t("No payment records on file.")}
                       </div>
-                    ))}
-                  {data.payments.filter((p) => p.worker_id === selectedWorker.worker.id && !p.voided_at && p.paid_on <= to).length === 0 && (
-                    <div className="p-4 text-center text-muted-foreground">
-                      {t("No payment records on file.")}
-                    </div>
-                  )}
+                    ) : (
+                      cleared.map((p) => (
+                        <div key={p.id} className="flex items-center justify-between p-2.5">
+                          <div>
+                            <div className="font-semibold text-foreground">
+                              {formatINR(p.amount_paise)}
+                            </div>
+                            <div className="text-[11px] text-muted-foreground">
+                              {formatDate(p.paid_on)} · {p.receipt_no}
+                            </div>
+                          </div>
+                          <Badge variant="outline" className="capitalize text-[10px]">
+                            {t(p.method)}
+                          </Badge>
+                        </div>
+                      ))
+                    );
+                  })()}
                 </div>
               </div>
             </div>

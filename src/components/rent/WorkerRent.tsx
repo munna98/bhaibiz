@@ -41,6 +41,7 @@ import {
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { DateInput } from "@/components/ui/date-input";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export function WorkerRent({
   workerId,
@@ -115,7 +116,7 @@ export function WorkerRent({
   const [chargeNotes, setChargeNotes] = useState("");
   const [chargeErr, setChargeErr] = useState<string | null>(null);
 
-  const periods = recentPeriods(12);
+  const periods = useMemo(() => recentPeriods(12), []);
 
   // Group by period with automatic accrual
   const { breakdown: periodSummary, totalCharged, totalPaid, totalDue } = useMemo(() => {
@@ -398,7 +399,12 @@ export function WorkerRent({
       {/* Payment Receipts History */}
       <div className="space-y-3">
         <h3 className="text-sm font-semibold">{t("Rent collection receipts")}</h3>
-        {(!data?.payments || data.payments.length === 0) ? (
+        {isLoading ? (
+          <div className="space-y-2 rounded-xl border bg-card p-3">
+            <Skeleton className="h-10 w-full rounded-md" />
+            <Skeleton className="h-10 w-full rounded-md" />
+          </div>
+        ) : (!data?.payments || data.payments.length === 0) ? (
           <div className="rounded-xl border p-4 text-center text-sm text-muted-foreground">
             {t("No rent receipts recorded yet.")}
           </div>
