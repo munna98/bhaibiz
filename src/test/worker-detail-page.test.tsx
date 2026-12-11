@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Route } from "@/routes/_authenticated/app/workers/$workerId";
+import { todayISO } from "@/lib/workers";
 
 vi.mock("@tanstack/react-router", async () => {
   const actual = await vi.importActual("@tanstack/react-router");
@@ -149,5 +150,68 @@ describe("WorkerProfile detail page", () => {
     );
 
     expect(screen.queryByText(/Inactive from/)).toBeNull();
+  });
+
+  it("renders the worker attendance calendar inside the Attendance tab without multi-worker filters", () => {
+    vi.spyOn(Route, "useParams").mockReturnValue({ workerId: "w1" });
+
+    const today = todayISO();
+    const month = today.slice(0, 7);
+    const day1 = `${month}-01`;
+    const day2 = `${month}-02`;
+
+    const qc = new QueryClient({
+      defaultOptions: { queries: { retry: false, staleTime: Infinity } },
+    });
+
+    qc.setQueryData(
+      ["workers", "c1"],
+      [
+        {
+          ...baseWorker,
+          id: "w1",
+          full_name: "Ramesh Kumar",
+          worker_code: "BB-0101",
+          joining_date: day1,
+          status: "active",
+        },
+      ],
+    );
+    qc.setQueryData(["agreements", "c1"], []);
+    qc.setQueryData(["accommodations", "c1"], []);
+    qc.setQueryData(["photo-url", null], null);
+    qc.setQueryData(["worker-status-history", "w1"], []);
+    qc.setQueryData(["worker-attendance", "all", "w1"], [
+      { id: "a1", worker_id: "w1", work_date: day1, status: "worked" },
+      { id: "a2", worker_id: "w1", work_date: day2, status: "not_worked" },
+    ]);
+    qc.setQueryData(["ledger", "w1"], {
+      commission: [
+        { id: "c1", work_date: day1, kind: "earn", amount_paise: 25000, created_at: `${day1}T10:00:00Z`, reversed_at: null },
+      ],
+      payments: [
+        { id: "p1", paid_on: day1, amount_paise: 25000, method: "cash", reference: null, receipt_no: "RCPT-2026-0001", voided_at: null, void_reason: null, created_at: `${day1}T18:00:00Z` },
+      ],
+      adjustments: [],
+      advances: [],
+      repayments: [],
+    });
+
+    const ProfileComponent = Route.options.component!;
+    render(
+      <QueryClientProvider client={qc}>
+        <ProfileComponent />
+      </QueryClientProvider>,
+    );
+
+    const attendanceTab = screen.getByRole("tab", { name: "Attendance" });
+    fireEvent.mouseDown(attendanceTab);
+    fireEvent.click(attendanceTab);
+
+    // Multi-worker filter bar should be hidden in singleWorker mode
+    expect(screen.queryByText(/All Workers/)).toBeNull();
+    // Attendance rate (1 worked / 2 marked = 50%) and earned commission should show
+    expect(screen.getByText(/1 \/ 2 \(50%\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Earned: ₹250/)).toBeInTheDocument();
   });
 });

@@ -2,6 +2,7 @@ import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import type { AppRole } from "@/lib/company";
+import { readAllPages } from "@/lib/report-data";
 
 export type AttendanceStatus = Database["public"]["Enums"]["attendance_status"];
 export type Mark = AttendanceStatus | "pending";
@@ -155,4 +156,19 @@ export const workerAttendanceQuery = (workerId: string) =>
       if (error) throw error;
       return data;
     },
+  });
+
+export const workerAllAttendanceQuery = (workerId: string) =>
+  queryOptions({
+    queryKey: ["worker-attendance", "all", workerId],
+    queryFn: () =>
+      readAllPages((a, b) =>
+        supabase
+          .from("attendance")
+          .select("id, worker_id, work_date, status")
+          .eq("worker_id", workerId)
+          .order("work_date", { ascending: false })
+          .order("id")
+          .range(a, b),
+      ),
   });

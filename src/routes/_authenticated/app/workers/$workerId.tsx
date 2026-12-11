@@ -25,6 +25,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { WorkerAdvances, WorkerLedger } from "@/components/money/WorkerMoney";
 import { WorkerRent } from "@/components/rent/WorkerRent";
+import { WorkerAttendanceTab } from "@/components/attendance/WorkerAttendanceTab";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
@@ -101,6 +102,7 @@ function Profile({ worker }: { worker: Worker }) {
   const photoInput = useRef<HTMLInputElement>(null);
   const [statusOpen, setStatusOpen] = useState(false);
   const [photoOpen, setPhotoOpen] = useState(false);
+  const [tab, setTab] = useState("details");
 
   async function onPhoto(f: File | undefined) {
     if (!f) return;
@@ -262,9 +264,10 @@ function Profile({ worker }: { worker: Worker }) {
         </div>
       </div>
 
-      <Tabs defaultValue="details" className="mt-4 sm:mt-5">
+      <Tabs value={tab} onValueChange={setTab} className="mt-4 sm:mt-5">
         <TabsList className="w-full justify-start overflow-x-auto no-scrollbar scroll-smooth flex p-1 bg-muted/60 rounded-xl">
           <TabsTrigger value="details" className="text-xs sm:text-sm">{t("Details")}</TabsTrigger>
+          <TabsTrigger value="attendance" className="text-xs sm:text-sm">{t("Attendance")}</TabsTrigger>
           <TabsTrigger value="ledger" className="text-xs sm:text-sm">{t("Ledger")}</TabsTrigger>
           <TabsTrigger value="rent" className="text-xs sm:text-sm">{t("Rent")}</TabsTrigger>
           <TabsTrigger value="advances" className="text-xs sm:text-sm">{t("Advances")}</TabsTrigger>
@@ -273,6 +276,11 @@ function Profile({ worker }: { worker: Worker }) {
           <TabsTrigger value="status" className="text-xs sm:text-sm">{t("Status history")}</TabsTrigger>
         </TabsList>
         <TabsContent value="details"><Details worker={worker} inactiveFrom={inactiveFrom} /></TabsContent>
+        <TabsContent value="attendance">
+          {tab === "attendance" && (
+            <WorkerAttendanceTab worker={worker} accommodations={accQuery.data ?? []} />
+          )}
+        </TabsContent>
         <TabsContent value="ledger"><WorkerLedger workerId={worker.id} companyId={cid} role={active.role} /></TabsContent>
         <TabsContent value="rent">
           <WorkerRent

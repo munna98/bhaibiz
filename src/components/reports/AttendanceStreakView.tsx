@@ -44,6 +44,7 @@ interface AttendanceStreakViewProps {
   workerId?: string;
   accommodationId?: string;
   accMap: Map<string, string>;
+  singleWorker?: boolean;
 }
 
 export type WorkerStreakDay = {
@@ -91,6 +92,7 @@ export function AttendanceStreakView({
   workerId = "",
   accommodationId = "",
   accMap,
+  singleWorker = false,
 }: AttendanceStreakViewProps) {
   const t = useT();
   const effectiveToday = todayProp ?? todayISO();
@@ -432,92 +434,94 @@ export function AttendanceStreakView({
 
       {/* Visual Filter Bar & Legend */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-3 shadow-2xs">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Button
-            type="button"
-            size="sm"
-            variant={filterMode === "all" ? "default" : "outline"}
-            className="h-7 text-xs px-2.5 font-medium"
-            onClick={() => setFilterMode("all")}
-          >
-            {t("All Workers")} ({rows.length})
-          </Button>
-
-          {/* Unpaid Commission filter with Day Selection (4, 5, 6, 7) */}
-          <div
-            className={cn(
-              "flex items-center rounded-md border text-xs shadow-2xs transition-colors p-0.5 gap-1",
-              filterMode === "unpaid"
-                ? "border-rose-300 bg-rose-50 text-rose-900 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-300 font-medium"
-                : "border-input bg-card text-muted-foreground",
-            )}
-          >
-            <button
+        {!singleWorker && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Button
               type="button"
-              className="flex h-6 items-center gap-1.5 pl-2 pr-1 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-sm cursor-pointer"
-              onClick={() => setFilterMode(filterMode === "unpaid" ? "all" : "unpaid")}
+              size="sm"
+              variant={filterMode === "all" ? "default" : "outline"}
+              className="h-7 text-xs px-2.5 font-medium"
+              onClick={() => setFilterMode("all")}
             >
-              <Coins className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400" />
-              <span>{t("Unpaid Commission")} ≥</span>
-            </button>
+              {t("All Workers")} ({rows.length})
+            </Button>
 
-            <div className="flex items-center gap-0.5 rounded bg-background/80 dark:bg-background/40 p-0.5 border border-border/60">
-              {[4, 5, 6, 7].map((days) => {
-                const isSelected = filterMode === "unpaid" && unpaidDaysThreshold === days;
-                return (
-                  <button
-                    key={days}
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setUnpaidDaysThreshold(days);
-                      setFilterMode("unpaid");
-                    }}
-                    className={cn(
-                      "h-5 min-w-[22px] px-1 text-[11px] font-bold rounded-xs transition-all cursor-pointer",
-                      isSelected
-                        ? "bg-rose-600 text-white shadow-2xs"
-                        : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                    )}
-                  >
-                    {days}d
-                  </button>
-                );
-              })}
+            {/* Unpaid Commission filter with Day Selection (4, 5, 6, 7) */}
+            <div
+              className={cn(
+                "flex items-center rounded-md border text-xs shadow-2xs transition-colors p-0.5 gap-1",
+                filterMode === "unpaid"
+                  ? "border-rose-300 bg-rose-50 text-rose-900 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-300 font-medium"
+                  : "border-input bg-card text-muted-foreground",
+              )}
+            >
+              <button
+                type="button"
+                className="flex h-6 items-center gap-1.5 pl-2 pr-1 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-sm cursor-pointer"
+                onClick={() => setFilterMode(filterMode === "unpaid" ? "all" : "unpaid")}
+              >
+                <Coins className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400" />
+                <span>{t("Unpaid Commission")} ≥</span>
+              </button>
+
+              <div className="flex items-center gap-0.5 rounded bg-background/80 dark:bg-background/40 p-0.5 border border-border/60">
+                {[4, 5, 6, 7].map((days) => {
+                  const isSelected = filterMode === "unpaid" && unpaidDaysThreshold === days;
+                  return (
+                    <button
+                      key={days}
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setUnpaidDaysThreshold(days);
+                        setFilterMode("unpaid");
+                      }}
+                      className={cn(
+                        "h-5 min-w-[22px] px-1 text-[11px] font-bold rounded-xs transition-all cursor-pointer",
+                        isSelected
+                          ? "bg-rose-600 text-white shadow-2xs"
+                          : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                      )}
+                    >
+                      {days}d
+                    </button>
+                  );
+                })}
+              </div>
+
+              <span className="pr-2 pl-0.5 text-[11px] font-semibold text-rose-700 dark:text-rose-300">
+                ({unpaidCount})
+              </span>
             </div>
 
-            <span className="pr-2 pl-0.5 text-[11px] font-semibold text-rose-700 dark:text-rose-300">
-              ({unpaidCount})
-            </span>
+            <Button
+              type="button"
+              size="sm"
+              variant={filterMode === "pending" ? "default" : "outline"}
+              className={cn(
+                "h-7 text-xs px-2.5 font-medium gap-1",
+                filterMode !== "pending" && "text-amber-700 dark:text-amber-300",
+              )}
+              onClick={() => setFilterMode("pending")}
+            >
+              <Clock className={cn("h-3.5 w-3.5", filterMode !== "pending" && "text-amber-500")} />
+              <span>{t("Needs Entry")}</span>
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={filterMode === "low" ? "default" : "outline"}
+              className={cn(
+                "h-7 text-xs px-2.5 font-medium gap-1",
+                filterMode !== "low" && "text-rose-700 dark:text-rose-300",
+              )}
+              onClick={() => setFilterMode("low")}
+            >
+              <AlertTriangle className={cn("h-3.5 w-3.5", filterMode !== "low" && "text-rose-500")} />
+              <span>{t("Low Attendance (<60%)")}</span>
+            </Button>
           </div>
-
-          <Button
-            type="button"
-            size="sm"
-            variant={filterMode === "pending" ? "default" : "outline"}
-            className={cn(
-              "h-7 text-xs px-2.5 font-medium gap-1",
-              filterMode !== "pending" && "text-amber-700 dark:text-amber-300",
-            )}
-            onClick={() => setFilterMode("pending")}
-          >
-            <Clock className={cn("h-3.5 w-3.5", filterMode !== "pending" && "text-amber-500")} />
-            <span>{t("Needs Entry")}</span>
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant={filterMode === "low" ? "default" : "outline"}
-            className={cn(
-              "h-7 text-xs px-2.5 font-medium gap-1",
-              filterMode !== "low" && "text-rose-700 dark:text-rose-300",
-            )}
-            onClick={() => setFilterMode("low")}
-          >
-            <AlertTriangle className={cn("h-3.5 w-3.5", filterMode !== "low" && "text-rose-500")} />
-            <span>{t("Low Attendance (<60%)")}</span>
-          </Button>
-        </div>
+        )}
 
         {/* Legend */}
         <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-xs text-muted-foreground">
@@ -585,37 +589,39 @@ export function AttendanceStreakView({
               {/* Worker Card Header */}
               <div className="border-b bg-muted/30 p-3 sm:p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2.5">
-                    <WorkerAvatar
-                      name={r.worker.full_name}
-                      size="sm"
-                      className="h-8 w-8 text-xs shrink-0"
-                    />
-                    <div>
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <Link
-                          to="/app/workers/$workerId"
-                          params={{ workerId: r.worker.id }}
-                          className="font-bold text-sm sm:text-base text-primary hover:underline"
-                        >
-                          {r.worker.full_name}
-                        </Link>
-                        <Badge variant="outline" className="font-mono text-[10px]">
-                          {r.worker.worker_code}
-                        </Badge>
-                        {accName && (
-                          <Badge variant="secondary" className="text-[10px]">
-                            {accName}
+                  {!singleWorker && (
+                    <div className="flex items-center gap-2.5">
+                      <WorkerAvatar
+                        name={r.worker.full_name}
+                        size="sm"
+                        className="h-8 w-8 text-xs shrink-0"
+                      />
+                      <div>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <Link
+                            to="/app/workers/$workerId"
+                            params={{ workerId: r.worker.id }}
+                            className="font-bold text-sm sm:text-base text-primary hover:underline"
+                          >
+                            {r.worker.full_name}
+                          </Link>
+                          <Badge variant="outline" className="font-mono text-[10px]">
+                            {r.worker.worker_code}
                           </Badge>
-                        )}
-                        {r.worker.status === "inactive" && (
-                          <Badge variant="destructive" className="text-[9px] uppercase">
-                            {t("inactive")}
-                          </Badge>
-                        )}
+                          {accName && (
+                            <Badge variant="secondary" className="text-[10px]">
+                              {accName}
+                            </Badge>
+                          )}
+                          {r.worker.status === "inactive" && (
+                            <Badge variant="destructive" className="text-[9px] uppercase">
+                              {t("inactive")}
+                            </Badge>
+                          )}
+                        </div>
                       </div>
                     </div>
-                  </div>
+                  )}
 
                   {/* Summary Badges */}
                   <div className="flex flex-wrap items-center gap-1.5 text-xs">
@@ -871,14 +877,16 @@ export function AttendanceStreakView({
                       {formatDate(selectedCell.day.date)} ({selectedCell.day.dayName})
                     </SheetDescription>
                   </div>
-                  <Link
-                    to="/app/workers/$workerId"
-                    params={{ workerId: selectedCell.row.worker.id }}
-                    className="inline-flex items-center gap-1 text-xs text-primary font-medium hover:underline"
-                  >
-                    <span>{t("Profile")}</span>
-                    <ExternalLink className="h-3 w-3" />
-                  </Link>
+                  {!singleWorker && (
+                    <Link
+                      to="/app/workers/$workerId"
+                      params={{ workerId: selectedCell.row.worker.id }}
+                      className="inline-flex items-center gap-1 text-xs text-primary font-medium hover:underline"
+                    >
+                      <span>{t("Profile")}</span>
+                      <ExternalLink className="h-3 w-3" />
+                    </Link>
+                  )}
                 </div>
               </SheetHeader>
 
@@ -1000,7 +1008,14 @@ export function AttendanceStreakView({
               </div>
 
               {/* Actions */}
-              <div className="flex gap-2 pt-1">
+              <div className="flex flex-wrap gap-2 pt-1">
+                {singleWorker && selectedCell.day.status !== "upcoming" && (
+                  <Button asChild variant="outline" className="flex-1 text-xs">
+                    <Link to="/app/attendance" search={{ date: selectedCell.day.date }}>
+                      {t("Attendance")}
+                    </Link>
+                  </Button>
+                )}
                 <Button
                   type="button"
                   variant="secondary"
@@ -1045,14 +1060,16 @@ export function AttendanceStreakView({
                       {formatDate(from)} — {formatDate(to)}
                     </SheetDescription>
                   </div>
-                  <Link
-                    to="/app/workers/$workerId"
-                    params={{ workerId: selectedWorker.worker.id }}
-                    className="text-xs text-primary hover:underline flex items-center gap-1 font-medium"
-                  >
-                    <span>{t("Profile")}</span>
-                    <ExternalLink className="h-3 w-3" />
-                  </Link>
+                  {!singleWorker && (
+                    <Link
+                      to="/app/workers/$workerId"
+                      params={{ workerId: selectedWorker.worker.id }}
+                      className="text-xs text-primary hover:underline flex items-center gap-1 font-medium"
+                    >
+                      <span>{t("Profile")}</span>
+                      <ExternalLink className="h-3 w-3" />
+                    </Link>
+                  )}
                 </div>
               </SheetHeader>
 
