@@ -45,6 +45,8 @@ interface AttendanceStreakViewProps {
   accommodationId?: string;
   accMap: Map<string, string>;
   singleWorker?: boolean;
+  inlineInspection?: boolean;
+  onJumpToDate?: ((date: string) => void) | undefined;
 }
 
 export type WorkerStreakDay = {
@@ -93,6 +95,8 @@ export function AttendanceStreakView({
   accommodationId = "",
   accMap,
   singleWorker = false,
+  inlineInspection = false,
+  onJumpToDate,
 }: AttendanceStreakViewProps) {
   const t = useT();
   const effectiveToday = todayProp ?? todayISO();
@@ -673,15 +677,17 @@ export function AttendanceStreakView({
                       </Badge>
                     )}
 
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="h-6 px-2 text-xs text-muted-foreground hover:text-foreground"
-                      onClick={() => setSelectedWorker(r)}
-                    >
-                      {t("Details")}
-                    </Button>
+                    {!inlineInspection && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-6 px-2 text-xs text-muted-foreground hover:text-foreground"
+                        onClick={() => setSelectedWorker(r)}
+                      >
+                        {t("Details")}
+                      </Button>
+                    )}
                   </div>
                 </div>
               </div>
@@ -859,8 +865,85 @@ export function AttendanceStreakView({
         )}
       </div>
 
+      {/* INLINE DAY INSPECTION CARD (used when embedded inside a Dialog) */}
+      {inlineInspection && selectedCell && (
+        <div className="rounded-xl border bg-muted/30 p-3 space-y-2.5 text-xs">
+          <div className="flex items-center justify-between gap-2">
+            <div className="font-semibold text-foreground">
+              {formatDate(selectedCell.day.date)} ({selectedCell.day.dayName})
+            </div>
+            <div className="flex items-center gap-1.5">
+              {selectedCell.day.status === "worked" ? (
+                <Badge className="bg-emerald-600 hover:bg-emerald-600 text-white gap-1 text-[10px] font-semibold">
+                  <Check className="h-2.5 w-2.5" />
+                  {t("Worked")}
+                </Badge>
+              ) : selectedCell.day.status === "not_worked" ? (
+                <Badge variant="destructive" className="text-[10px] font-semibold">
+                  {t("Not worked")}
+                </Badge>
+              ) : selectedCell.day.status === "pending" ? (
+                <Badge
+                  variant="outline"
+                  className="border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300 text-[10px] font-semibold"
+                >
+                  {t("Pending")}
+                </Badge>
+              ) : (
+                <Badge variant="outline" className="text-[10px]">
+                  {selectedCell.day.status === "upcoming" ? t("Upcoming") : t("Off / Inactive")}
+                </Badge>
+              )}
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-6 px-1.5 text-[11px] text-muted-foreground"
+                onClick={() => setSelectedCell(null)}
+              >
+                {t("Close")}
+              </Button>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-2">
+            <div className="flex items-center gap-2">
+              <span className="text-muted-foreground">{t("Earned")}:</span>
+              <span className="font-semibold text-foreground">{formatINR(selectedCell.day.earnedPaise)}</span>
+              {selectedCell.day.paymentStatus !== "none" && (
+                <Badge variant="outline" className="text-[10px]">
+                  {selectedCell.day.paymentStatus === "paid"
+                    ? t("Paid")
+                    : selectedCell.day.paymentStatus === "partial"
+                      ? t("Partial")
+                      : t("Unpaid")}
+                </Badge>
+              )}
+            </div>
+            <div>
+              <span className="text-muted-foreground">{t("Cash Collected")}:</span>{" "}
+              <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                {formatINR(selectedCell.day.cashCollectedPaise)}
+              </span>
+            </div>
+          </div>
+
+          {onJumpToDate && selectedCell.day.status !== "upcoming" && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="w-full h-8 text-xs font-medium cursor-pointer"
+              onClick={() => onJumpToDate(selectedCell.day.date)}
+            >
+              {t("Attendance")} · {formatDate(selectedCell.day.date)}
+            </Button>
+          )}
+        </div>
+      )}
+
       {/* SINGLE-DAY CELL INSPECTION DRAWER */}
-      <Sheet open={!!selectedCell} onOpenChange={(open) => !open && setSelectedCell(null)}>
+      <Sheet open={!inlineInspection && !!selectedCell} onOpenChange={(open) => !open && setSelectedCell(null)}>
         <SheetContent side="bottom" className="max-h-[85vh] overflow-y-auto sm:max-w-md sm:mx-auto sm:rounded-t-xl">
           {selectedCell && (
             <div className="space-y-4">
@@ -1043,7 +1126,7 @@ export function AttendanceStreakView({
       </Sheet>
 
       {/* WORKER PERIOD DETAIL INSPECTION DRAWER */}
-      <Sheet open={!!selectedWorker} onOpenChange={(open) => !open && setSelectedWorker(null)}>
+      <Sheet open={!inlineInspection && !!selectedWorker} onOpenChange={(open) => !open && setSelectedWorker(null)}>
         <SheetContent side="bottom" className="max-h-[85vh] overflow-y-auto sm:max-w-md sm:mx-auto sm:rounded-t-xl">
           {selectedWorker && (
             <div className="space-y-4">

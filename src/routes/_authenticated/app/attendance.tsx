@@ -32,6 +32,7 @@ import {
 import {
   addDays,
   attendanceOnQuery,
+  attendanceWindowQuery,
   canEditDate,
   computeDayPaymentStatus,
   computeTilePaymentChip,
@@ -254,6 +255,7 @@ function AttendancePage() {
   }, [isOperator, role, accs.data, opAccs.data]);
 
   const att = useQuery(attendanceOnQuery(cid, date));
+  const attWindow = useQuery(attendanceWindowQuery(cid, date, 7));
   const history = useQuery(companyStatusHistoryQuery(cid));
   const balances = useQuery(balancesQuery(cid));
   const coll = useQuery(collectedOnQuery(cid, date));
@@ -375,6 +377,7 @@ function AttendancePage() {
 
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ["attendance", cid, date] });
+    qc.invalidateQueries({ queryKey: ["attendance-window"] });
     qc.invalidateQueries({ queryKey: ["worker-attendance"] });
     invalidateMoney(qc);
   };
@@ -1215,6 +1218,14 @@ function AttendancePage() {
               latestPaymentId={paymentInfo?.latestPaymentId}
               paidOnDate={paymentInfo?.totalPaid ?? 0}
               isSaving={saveTileAction.isPending}
+              recentMarks={attWindow.data?.byWorkerDate[w.id] ?? {}}
+              calendarWorker={w}
+              accommodations={availableAccommodations}
+              onJumpToDate={(targetDate) => {
+                if (canEditDate(role, targetDate, today) || targetDate <= today) {
+                  handleDateChange(targetDate);
+                }
+              }}
               onSave={(payload) => {
                 saveTileAction.mutate({
                   workerId: w.id,

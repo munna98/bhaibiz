@@ -1,9 +1,11 @@
 import { useState } from "react";
-import { Check, IndianRupee, Receipt, X } from "lucide-react";
+import { ArrowLeft, CalendarDays, Check, IndianRupee, Receipt, X } from "lucide-react";
 import { useT } from "@/lib/i18n";
-import { formatINR } from "@/lib/workers";
-import { needsReason, type AttendanceStatus, type Mark } from "@/lib/attendance";
+import { formatDate, formatINR, type Worker } from "@/lib/workers";
+import type { Accommodation } from "@/lib/accommodations";
+import { addDays, needsReason, type AttendanceStatus, type Mark } from "@/lib/attendance";
 import { WorkerAvatar } from "@/components/workers/WorkerFields";
+import { WorkerAttendanceTab } from "@/components/attendance/WorkerAttendanceTab";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -55,6 +57,10 @@ export function TileActionDialog({
   latestPaymentId,
   paidOnDate = 0,
   isSaving = false,
+  recentMarks,
+  calendarWorker,
+  accommodations,
+  onJumpToDate,
   onSave,
   onCollectOther,
   onViewReceipt,
@@ -75,6 +81,10 @@ export function TileActionDialog({
   latestPaymentId?: string | null | undefined;
   paidOnDate?: number | undefined;
   isSaving?: boolean | undefined;
+  recentMarks?: Record<string, AttendanceStatus> | undefined;
+  calendarWorker?: Worker | undefined;
+  accommodations?: Accommodation[] | undefined;
+  onJumpToDate?: ((targetDate: string) => void) | undefined;
   onSave: (payload: TileActionSavePayload) => void;
   onCollectOther: (payload: TileActionCollectOtherPayload) => void;
   onViewReceipt: (paymentId: string) => void;
@@ -83,8 +93,11 @@ export function TileActionDialog({
   const [selectedStatus, setSelectedStatus] = useState<Mark>(mark);
   const [collectSelected, setCollectSelected] = useState(false);
   const [reason, setReason] = useState("");
+  const [showCalendar, setShowCalendar] = useState(false);
 
   if (!worker) return null;
+
+  const recentDates = Array.from({ length: 7 }, (_, i) => addDays(date, i - 6));
 
   const projectedDayDue =
     selectedStatus === "worked" ? (mark === "worked" ? dayDue : dailyRate) : 0;
@@ -118,49 +131,139 @@ export function TileActionDialog({
 
   return (
     <Dialog open={open} onOpenChange={(next) => !isSaving && onOpenChange(next)}>
-      <DialogContent className="max-w-sm">
+      <DialogContent className={cn(showCalendar ? "max-w-lg max-h-[90vh] overflow-y-auto" : "max-w-sm")}>
         <DialogHeader>
-          <div className="flex items-center gap-3 pr-6 text-left">
-            <WorkerAvatar
-              name={worker.full_name}
-              url={photoUrl}
-              size="sm"
-              className="h-11 w-11 shrink-0"
-            />
-            <div className="min-w-0 flex-1">
-              <DialogTitle className="truncate capitalize text-base leading-snug">
-                {worker.full_name}
-              </DialogTitle>
-              <DialogDescription className="sr-only">
-                {t("Attendance")} · {dateLabel}
-              </DialogDescription>
-              <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                <Badge variant="outline" className="font-mono text-[10px]">
-                  {worker.worker_code}
-                </Badge>
-                {accommodationName && (
-                  <Badge variant="secondary" className="text-[10px] capitalize">
-                    {accommodationName}
+          <div className="flex items-center justify-between gap-2 pr-7 text-left">
+            <div className="flex min-w-0 flex-1 items-center gap-3">
+              <WorkerAvatar
+                name={worker.full_name}
+                url={photoUrl}
+                size="sm"
+                className="h-11 w-11 shrink-0"
+              />
+              <div className="min-w-0 flex-1">
+                <DialogTitle className="truncate capitalize text-base leading-snug">
+                  {worker.full_name}
+                </DialogTitle>
+                <DialogDescription className="sr-only">
+                  {t("Attendance")} · {dateLabel}
+                </DialogDescription>
+                <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                  <Badge variant="outline" className="font-mono text-[10px]">
+                    {worker.worker_code}
                   </Badge>
-                )}
+                  {accommodationName && (
+                    <Badge variant="secondary" className="text-[10px] capitalize">
+                      {accommodationName}
+                    </Badge>
+                  )}
+                </div>
               </div>
             </div>
+            {calendarWorker && (
+              <Button
+                type="button"
+                variant={showCalendar ? "secondary" : "outline"}
+                size="sm"
+                aria-pressed={showCalendar}
+                aria-label={showCalendar ? t("Back") : t("Calendar")}
+                title={showCalendar ? t("Back") : t("Calendar")}
+                className="h-8 shrink-0 gap-1 px-2 text-xs cursor-pointer"
+                onClick={() => setShowCalendar((v) => !v)}
+              >
+                {showCalendar ? (
+                  <>
+                    <ArrowLeft className="h-3.5 w-3.5" />
+                    <span>{t("Back")}</span>
+                  </>
+                ) : (
+                  <>
+                    <CalendarDays className="h-3.5 w-3.5" />
+                    <span>{t("Calendar")}</span>
+                  </>
+                )}
+              </Button>
+            )}
           </div>
         </DialogHeader>
 
-        <div className="flex items-center justify-between rounded-lg border bg-muted/40 px-3 py-2 text-xs">
-          <span className="text-muted-foreground">{dateLabel}</span>
-          <span
-            className={cn(
-              "font-semibold",
-              mark === "worked" && "text-emerald-700 dark:text-emerald-400",
-              mark === "not_worked" && "text-rose-700 dark:text-rose-400",
-              mark === "pending" && "text-amber-700 dark:text-amber-400",
+        {showCalendar && calendarWorker ? (
+          <WorkerAttendanceTab
+            worker={calendarWorker}
+            accommodations={accommodations ?? []}
+            embedded
+            onJumpToDate={(d) => {
+              setShowCalendar(false);
+              onJumpToDate?.(d);
+            }}
+          />
+        ) : (
+          <>
+            <div className="flex items-center justify-between rounded-lg border bg-muted/40 px-3 py-2 text-xs">
+              <span className="text-muted-foreground">{dateLabel}</span>
+              <span
+                className={cn(
+                  "font-semibold",
+                  mark === "worked" && "text-emerald-700 dark:text-emerald-400",
+                  mark === "not_worked" && "text-rose-700 dark:text-rose-400",
+                  mark === "pending" && "text-amber-700 dark:text-amber-400",
+                )}
+              >
+                {t(STATUS_LABEL[mark])}
+              </span>
+            </div>
+
+            {recentMarks !== undefined && (
+              <div className="rounded-lg border bg-card px-2.5 py-2">
+                <div className="mb-1.5 flex items-center justify-between text-[11px] text-muted-foreground">
+                  <span>{t("Last 7 days")}</span>
+                  {calendarWorker && (
+                    <button
+                      type="button"
+                      onClick={() => setShowCalendar(true)}
+                      className="font-medium text-primary hover:underline cursor-pointer"
+                    >
+                      {t("Full calendar")} →
+                    </button>
+                  )}
+                </div>
+                <div className="grid grid-cols-7 gap-1">
+                  {recentDates.map((d) => {
+                    const st: Mark = d === date ? mark : (recentMarks[d] ?? "pending");
+                    const dayNum = d.slice(8, 10);
+                    const isCurrent = d === date;
+                    const isClickable =
+                      !!onJumpToDate && !isCurrent && d >= (calendarWorker?.joining_date ?? "");
+                    return (
+                      <button
+                        key={d}
+                        type="button"
+                        disabled={!isClickable || isSaving}
+                        onClick={() => isClickable && onJumpToDate?.(d)}
+                        title={`${formatDate(d)}: ${t(STATUS_LABEL[st])}`}
+                        aria-label={`${formatDate(d)}: ${t(STATUS_LABEL[st])}`}
+                        className={cn(
+                          "flex flex-col items-center justify-center rounded-md border py-1 text-[10px] leading-tight transition-colors",
+                          st === "worked" &&
+                            "border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300",
+                          st === "not_worked" &&
+                            "border-rose-300 bg-rose-50 text-rose-800 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-300",
+                          st === "pending" && "border-border bg-muted/40 text-muted-foreground",
+                          isCurrent && "ring-2 ring-primary/70 font-bold",
+                          isClickable && "cursor-pointer hover:ring-1 hover:ring-primary/50",
+                          !isClickable && "cursor-default",
+                        )}
+                      >
+                        <span>{dayNum}</span>
+                        <span className="font-bold">
+                          {st === "worked" ? "X" : st === "not_worked" ? "A" : "·"}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             )}
-          >
-            {t(STATUS_LABEL[mark])}
-          </span>
-        </div>
 
         <div className="grid grid-cols-2 gap-2.5">
           <Button
@@ -303,6 +406,8 @@ export function TileActionDialog({
             {saveLabel}
           </Button>
         </div>
+          </>
+        )}
       </DialogContent>
     </Dialog>
   );

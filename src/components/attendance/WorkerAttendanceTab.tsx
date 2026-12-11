@@ -11,9 +11,13 @@ import { Skeleton } from "@/components/ui/skeleton";
 export function WorkerAttendanceTab({
   worker,
   accommodations = [],
+  embedded = false,
+  onJumpToDate,
 }: {
   worker: Worker;
   accommodations?: Accommodation[];
+  embedded?: boolean;
+  onJumpToDate?: ((date: string) => void) | undefined;
 }) {
   const today = todayISO();
   const [selectedMonth, setSelectedMonth] = useState(() => today.slice(0, 7));
@@ -99,7 +103,7 @@ export function WorkerAttendanceTab({
 
   if (attQuery.isLoading || ledger.isLoading || statusHist.isLoading) {
     return (
-      <div className="mt-4 space-y-3">
+      <div className={embedded ? "space-y-3" : "mt-4 space-y-3"}>
         <Skeleton className="h-12 w-full rounded-lg" />
         <Skeleton className="h-64 w-full rounded-xl" />
       </div>
@@ -107,7 +111,7 @@ export function WorkerAttendanceTab({
   }
 
   return (
-    <div className="mt-4">
+    <div className={embedded ? undefined : "mt-4"}>
       <AttendanceStreakView
         data={reportData}
         from={from}
@@ -119,6 +123,8 @@ export function WorkerAttendanceTab({
         workerId={worker.id}
         accMap={accMap}
         singleWorker
+        inlineInspection={embedded}
+        onJumpToDate={onJumpToDate}
       />
     </div>
   );

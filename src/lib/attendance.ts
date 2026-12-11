@@ -143,6 +143,28 @@ export const attendanceOnQuery = (companyId: string, date: string) =>
     },
   });
 
+export const attendanceWindowQuery = (companyId: string, endDate: string, days = 7) => {
+  const startDate = addDays(endDate, -(days - 1));
+  const dates = Array.from({ length: days }, (_, i) => addDays(startDate, i));
+  return queryOptions({
+    queryKey: ["attendance-window", companyId, endDate, days],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("attendance")
+        .select("worker_id, work_date, status")
+        .eq("company_id", companyId)
+        .gte("work_date", startDate)
+        .lte("work_date", endDate);
+      if (error) throw error;
+      const byWorkerDate: Record<string, Record<string, AttendanceStatus>> = {};
+      for (const r of data ?? []) {
+        (byWorkerDate[r.worker_id] ??= {})[r.work_date] = r.status;
+      }
+      return { startDate, endDate, dates, byWorkerDate };
+    },
+  });
+};
+
 export const workerAttendanceQuery = (workerId: string) =>
   queryOptions({
     queryKey: ["worker-attendance", workerId],

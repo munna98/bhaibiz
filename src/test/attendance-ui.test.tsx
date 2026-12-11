@@ -2,6 +2,7 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TileActionDialog } from "@/components/attendance/TileActionDialog";
+import { addDays } from "@/lib/attendance";
 import { todayISO } from "@/lib/workers";
 
 const rpcMock = vi.fn().mockResolvedValue({ data: "pay-1", error: null });
@@ -106,6 +107,17 @@ function buildSeededQueryClient(
   qc.setQueryData(["attendance", "c1", today], {
     byWorker: initialMark === "pending" ? {} : { w1: initialMark },
     earned: initialMark === "worked" ? 50000 : 0,
+  });
+  qc.setQueryData(["attendance-window", "c1", today, 7], {
+    startDate: addDays(today, -6),
+    endDate: today,
+    dates: Array.from({ length: 7 }, (_, i) => addDays(today, i - 6)),
+    byWorkerDate: {
+      w1: {
+        [addDays(today, -1)]: "worked",
+        ...(initialMark !== "pending" ? { [today]: initialMark } : {}),
+      },
+    },
   });
   qc.setQueryData(["reports", "c1", today], {
     workers: [],
@@ -356,5 +368,44 @@ describe("AttendancePage Safe Mode tiles, view switcher, and combined Save & Col
     await waitFor(() => {
       expect(screen.getByRole("button", { name: "Save payment" })).toBeInTheDocument();
     });
+  });
+
+  it("shows 7-day mini strip and lazily opens the worker month calendar inside TileActionDialog", async () => {
+    setViewportWidth(375);
+    const { Route } = await import("@/routes/_authenticated/app/attendance");
+    const AttendancePage = Route.options.component as React.ComponentType;
+    const today = todayISO();
+    const qc = buildSeededQueryClient(today, "worked");
+
+    qc.setQueryData(["worker-attendance", "all", "w1"], [
+      { id: "a1", worker_id: "w1", work_date: today, status: "worked" },
+      { id: "a2", worker_id: "w1", work_date: addDays(today, -1), status: "not_worked" },
+    ]);
+    qc.setQueryData(["ledger", "w1"], {
+      commission: [],
+      payments: [],
+      adjustments: [],
+      advances: [],
+      repayments: [],
+    });
+    qc.setQueryData(["worker-status-history", "w1"], []);
+
+    render(
+      <QueryClientProvider client={qc}>
+        <AttendancePage />
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Ramesh Kumar: Worked" }));
+    expect(screen.getByText("Last 7 days")).toBeInTheDocument();
+
+    // Toggle full month calendar inside dialog
+    fireEvent.click(screen.getByRole("button", { name: "Calendar" }));
+    expect(screen.queryByText("All Workers")).not.toBeInTheDocument();
+    expect(screen.getByText(/1 \/ 2 \(50%\)/)).toBeInTheDocument();
+
+    // Toggle back to marking controls
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(screen.getByRole("button", { name: "Worked" })).toBeInTheDocument();
   });
 });
