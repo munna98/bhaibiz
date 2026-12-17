@@ -21,7 +21,6 @@ import {
   Menu,
   Lock,
   Database,
-  MessageCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -189,6 +188,20 @@ const schemaGraph = {
     },
   ],
 };
+
+function WhatsAppIcon({ className = "h-4 w-4" }: { className?: string }) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M12.031 2c-5.516 0-9.969 4.453-9.969 9.969 0 1.766.469 3.484 1.344 5l-1.406 5.156 5.281-1.375c1.469.797 3.109 1.219 4.75 1.219 5.516 0 9.969-4.453 9.969-9.969S17.547 2 12.031 2zm5.813 14.125c-.25.703-1.438 1.344-1.984 1.422-.516.078-1.156.109-1.875-.125-.438-.141-.984-.328-1.688-.641-2.953-1.266-4.875-4.266-5.016-4.453-.141-.203-1.203-1.609-1.203-3.063 0-1.453.766-2.172 1.031-2.469.266-.297.578-.375.766-.375.188 0 .391 0 .563.016.172.016.406-.063.641.484.25.594.844 2.063.922 2.219.078.156.125.344.031.547-.094.203-.141.328-.281.5-.141.172-.297.391-.422.516-.141.141-.297.297-.125.594.172.297.766 1.266 1.641 2.047 1.125 1 2.078 1.313 2.375 1.453.297.141.469.125.641-.078.172-.203.75-.875.953-1.172.203-.297.406-.25.672-.141.266.109 1.719.813 2.016.953.297.141.484.219.563.344.078.125.078.734-.172 1.438z" />
+    </svg>
+  );
+}
 
 function Index() {
   const t = useT();
@@ -423,7 +436,7 @@ function Index() {
                 className="h-auto min-h-12 w-full sm:w-auto whitespace-normal py-3 px-6 text-center text-base font-semibold bg-[#25D366] text-white hover:bg-[#1ebe5d] shadow-md"
               >
                 <a href={whatsappUrl} target="_blank" rel="noopener noreferrer">
-                  <MessageCircle className="mr-2 h-4 w-4 shrink-0" />
+                  <WhatsAppIcon className="mr-2 h-4 w-4 shrink-0" />
                   {t("Chat on WhatsApp")}
                 </a>
               </Button>
@@ -964,7 +977,7 @@ function Index() {
                 className="h-auto min-h-12 w-full sm:w-auto whitespace-normal py-3 px-6 sm:px-8 text-center text-base font-bold bg-[#25D366] text-white hover:bg-[#1ebe5d] shadow-lg"
               >
                 <a href={whatsappUrl} target="_blank" rel="noopener noreferrer">
-                  <MessageCircle className="mr-2 h-4 w-4 shrink-0" />
+                  <WhatsAppIcon className="mr-2 h-4 w-4 shrink-0" />
                   {t("Chat on WhatsApp")}
                 </a>
               </Button>
@@ -1037,7 +1050,7 @@ function Index() {
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 text-[#15803d] dark:text-[#4ade80] font-medium hover:underline"
                   >
-                    <MessageCircle className="h-3.5 w-3.5" />
+                    <WhatsAppIcon className="h-3.5 w-3.5 shrink-0" />
                     {t("WhatsApp Support")} (+91 {SUPPORT_PHONE})
                   </a>
                 </li>
@@ -1063,7 +1076,7 @@ function Index() {
         aria-label={t("Chat on WhatsApp")}
         className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 rounded-full bg-[#25D366] px-4 py-3 text-sm font-semibold text-white shadow-lg transition-transform hover:scale-105 hover:bg-[#1ebe5d] focus:outline-none focus:ring-2 focus:ring-[#25D366] focus:ring-offset-2"
       >
-        <MessageCircle className="h-5 w-5" />
+        <WhatsAppIcon className="h-5 w-5 shrink-0" />
         <span className="hidden sm:inline">{t("Chat on WhatsApp")}</span>
       </a>
     </div>
