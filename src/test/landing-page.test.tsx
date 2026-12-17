@@ -40,6 +40,9 @@ describe("Landing Page (Index Route)", () => {
 
     const canonical = headData.links.find((l: { rel: string }) => l.rel === "canonical");
     expect(canonical?.href).toBe("https://bhaibiz.com/");
+
+    const llmsLink = headData.links.find((l: { href: string }) => l.href.endsWith("/llms.txt"));
+    expect(llmsLink).toBeDefined();
   });
 
   it("renders the hero headline, value proposition, and primary CTAs", () => {
@@ -54,6 +57,12 @@ describe("Landing Page (Index Route)", () => {
     // Call to action buttons
     const ctas = screen.getAllByRole("link", { name: /Start free/i });
     expect(ctas.length).toBeGreaterThanOrEqual(1);
+
+    const whatsappLinks = screen.getAllByRole("link", { name: /Chat on WhatsApp/i });
+    expect(whatsappLinks.length).toBeGreaterThanOrEqual(2);
+    whatsappLinks.forEach((link) => {
+      expect(link.getAttribute("href")).toContain("https://wa.me/918086094070");
+    });
   });
 
   it("renders the Schema.org JSON-LD graph with WebApplication and FAQPage for AI and search bots", () => {
@@ -111,5 +120,6 @@ describe("Landing Page (Index Route)", () => {
 
     expect(screen.getByText(/Frequently Asked Questions/i)).toBeInTheDocument();
     expect(screen.getByText(/Ready to run your labour supply business with confidence\?/i)).toBeInTheDocument();
+    expect(screen.queryByText(/llms\.txt/i)).not.toBeInTheDocument();
   });
 });

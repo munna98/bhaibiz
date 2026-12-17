@@ -383,4 +383,6 @@ export const ml: Record<string, string> = {
   "Common Questions":"സാധാരണ ചോദ്യങ്ങൾ",
   "Get Started":"തുടങ്ങാം",
   "Made for labour contractors in Kerala & across India.":"കേരളത്തിലും ഇന്ത്യയിലുമുള്ള ലേബർ കോൺട്രാക്ടർമാർക്കായി നിർമ്മിച്ചത്.",
+  "Chat on WhatsApp":"വാട്ട്‌സ്ആപ്പിൽ സംസാരിക്കുക",
+  "WhatsApp Support":"വാട്ട്‌സ്ആപ്പ് സഹായം",
 };

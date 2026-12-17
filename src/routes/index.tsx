@@ -21,6 +21,7 @@ import {
   Menu,
   Lock,
   Database,
+  MessageCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -32,6 +33,7 @@ import {
 } from "@/components/ui/accordion";
 import { LanguageSelect } from "@/components/LanguageSelect";
 import { useT } from "@/lib/i18n";
+import { SUPPORT_PHONE } from "@/lib/subscription";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -68,7 +70,10 @@ export const Route = createFileRoute("/")({
       },
       { name: "twitter:image", content: "https://bhaibiz.com/favicon.svg" },
     ],
-    links: [{ rel: "canonical", href: "https://bhaibiz.com/" }],
+    links: [
+      { rel: "canonical", href: "https://bhaibiz.com/" },
+      { rel: "alternate", type: "text/plain", href: "https://bhaibiz.com/llms.txt", title: "LLMs.txt" },
+    ],
   }),
   component: Index,
 });
@@ -188,6 +193,10 @@ const schemaGraph = {
 function Index() {
   const t = useT();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const whatsappUrl = `https://wa.me/91${SUPPORT_PHONE}?text=${encodeURIComponent(
+    "Hi BhaiBiz, I want to know more about BhaiBiz for my labour business."
+  )}`;
 
   const comparisonRows = [
     {
@@ -400,6 +409,16 @@ function Index() {
                   {t("Start free in 60 seconds")}
                   <ArrowRight className="ml-2 h-4 w-4" />
                 </Link>
+              </Button>
+              <Button
+                asChild
+                size="lg"
+                className="h-12 px-6 text-base font-semibold bg-[#25D366] text-white hover:bg-[#1ebe5d] shadow-md"
+              >
+                <a href={whatsappUrl} target="_blank" rel="noopener noreferrer">
+                  <MessageCircle className="mr-2 h-4 w-4" />
+                  {t("Chat on WhatsApp")}
+                </a>
               </Button>
               <Button asChild variant="outline" size="lg" className="h-12 px-6 text-base">
                 <a href="#how-it-works">{t("See how it works")}</a>
@@ -935,6 +954,16 @@ function Index() {
                   <ArrowRight className="ml-2 h-4 w-4" />
                 </Link>
               </Button>
+              <Button
+                asChild
+                size="lg"
+                className="h-12 px-8 text-base font-bold bg-[#25D366] text-white hover:bg-[#1ebe5d] shadow-lg"
+              >
+                <a href={whatsappUrl} target="_blank" rel="noopener noreferrer">
+                  <MessageCircle className="mr-2 h-4 w-4" />
+                  {t("Chat on WhatsApp")}
+                </a>
+              </Button>
             </div>
             <p className="mt-4 text-xs text-primary-foreground/75">
               {t("Free Trial • No Card Needed • Ready in 1 Minute")}
@@ -987,7 +1016,6 @@ function Index() {
                 <li><a href="#security" className="hover:text-foreground">{t("Private Data")}</a></li>
                 <li><a href="#comparison" className="hover:text-foreground">{t("Why BhaiBiz")}</a></li>
                 <li><a href="#faq" className="hover:text-foreground">{t("Common Questions")}</a></li>
-                <li><a href="/llms.txt" className="hover:text-foreground">llms.txt (AI Search Spec)</a></li>
               </ul>
             </div>
 
@@ -998,6 +1026,17 @@ function Index() {
               <ul className="mt-3 space-y-2 text-xs">
                 <li><Link to="/auth" className="hover:text-foreground">{t("Sign in")}</Link></li>
                 <li><Link to="/auth" className="hover:text-foreground">{t("Create account")}</Link></li>
+                <li>
+                  <a
+                    href={whatsappUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 text-[#15803d] dark:text-[#4ade80] font-medium hover:underline"
+                  >
+                    <MessageCircle className="h-3.5 w-3.5" />
+                    {t("WhatsApp Support")} (+91 {SUPPORT_PHONE})
+                  </a>
+                </li>
                 <li><a href="mailto:support@bhaibiz.com" className="hover:text-foreground">support@bhaibiz.com</a></li>
               </ul>
             </div>
@@ -1011,6 +1050,18 @@ function Index() {
           </div>
         </div>
       </footer>
+
+      {/* Floating WhatsApp Action Button */}
+      <a
+        href={whatsappUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={t("Chat on WhatsApp")}
+        className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 rounded-full bg-[#25D366] px-4 py-3 text-sm font-semibold text-white shadow-lg transition-transform hover:scale-105 hover:bg-[#1ebe5d] focus:outline-none focus:ring-2 focus:ring-[#25D366] focus:ring-offset-2"
+      >
+        <MessageCircle className="h-5 w-5" />
+        <span className="hidden sm:inline">{t("Chat on WhatsApp")}</span>
+      </a>
     </div>
   );
 }
