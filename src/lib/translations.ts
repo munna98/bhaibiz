@@ -385,4 +385,6 @@ export const ml: Record<string, string> = {
   "Made for labour contractors in Kerala & across India.":"കേരളത്തിലും ഇന്ത്യയിലുമുള്ള ലേബർ കോൺട്രാക്ടർമാർക്കായി നിർമ്മിച്ചത്.",
   "Chat on WhatsApp":"വാട്ട്‌സ്ആപ്പിൽ സംസാരിക്കുക",
   "WhatsApp Support":"വാട്ട്‌സ്ആപ്പ് സഹായം",
+  "Calendar Attendance View":"കലണ്ടർ ഹാജർ വ്യൂ",
+  "Customized Reports":"ഇഷ്ടാനുസൃത റിപ്പോർട്ടുകൾ",
 };

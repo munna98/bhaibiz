@@ -244,7 +244,7 @@ function Index() {
   ];
 
   return (
-    <div className="min-h-screen bg-background text-foreground selection:bg-primary/15 selection:text-primary">
+    <div className="min-h-screen overflow-x-hidden bg-background text-foreground selection:bg-primary/15 selection:text-primary">
       {/* Schema.org Structured Data for Search Engines & AI Crawlers */}
       <script
         type="application/ld+json"
@@ -254,9 +254,9 @@ function Index() {
       {/* Navigation Header */}
       <header className="sticky top-0 z-50 border-b border-border/80 bg-background/95 backdrop-blur-md supports-[backdrop-filter]:bg-background/80">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3">
-            <Link to="/" className="flex items-center gap-2.5 transition-opacity hover:opacity-90">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
+          <div className="flex min-w-0 items-center gap-3">
+            <Link to="/" className="flex items-center gap-2 transition-opacity hover:opacity-90">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
                   viewBox="0 0 64 64"
@@ -275,7 +275,7 @@ function Index() {
                 <span className="font-[family-name:var(--font-display)] text-xl font-bold leading-none tracking-tight text-foreground">
                   BhaiBiz
                 </span>
-                <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                <span className="hidden sm:block text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
                   Kerala & India
                 </span>
               </div>
@@ -305,12 +305,12 @@ function Index() {
           </nav>
 
           {/* Header Action Controls */}
-          <div className="flex items-center gap-2 sm:gap-3">
-            <LanguageSelect className="h-9 text-xs" />
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+            <LanguageSelect className="h-9 w-28 sm:w-36 text-xs" />
             <Button asChild variant="ghost" size="sm" className="hidden sm:inline-flex">
               <Link to="/auth">{t("Sign in")}</Link>
             </Button>
-            <Button asChild size="sm" className="shadow-sm">
+            <Button asChild size="sm" className="hidden sm:inline-flex shadow-sm">
               <Link to="/auth">{t("Start free")}</Link>
             </Button>
             <button
@@ -369,10 +369,13 @@ function Index() {
               >
                 {t("FAQ")}
               </a>
-              <div className="mt-2 pt-2 border-t border-border flex justify-between items-center">
+              <div className="mt-2 pt-2 border-t border-border flex flex-wrap justify-between items-center gap-2">
                 <Link to="/auth" className="text-sm font-semibold text-primary">
                   {t("Sign in to your account")} →
                 </Link>
+                <Button asChild size="sm" className="shadow-sm">
+                  <Link to="/auth">{t("Start free")}</Link>
+                </Button>
               </div>
             </nav>
           </div>
@@ -403,41 +406,42 @@ function Index() {
             </p>
 
             {/* Primary CTAs */}
-            <div className="mt-8 flex flex-wrap justify-center items-center gap-3 sm:gap-4">
-              <Button asChild size="lg" className="h-12 px-6 text-base font-semibold shadow-md">
+            <div className="mt-8 flex flex-col sm:flex-row flex-wrap justify-center items-center gap-3 sm:gap-4">
+              <Button
+                asChild
+                size="lg"
+                className="h-auto min-h-12 w-full sm:w-auto whitespace-normal py-3 px-6 text-center text-base font-semibold shadow-md"
+              >
                 <Link to="/auth">
                   {t("Start free in 60 seconds")}
-                  <ArrowRight className="ml-2 h-4 w-4" />
+                  <ArrowRight className="ml-2 h-4 w-4 shrink-0" />
                 </Link>
               </Button>
               <Button
                 asChild
                 size="lg"
-                className="h-12 px-6 text-base font-semibold bg-[#25D366] text-white hover:bg-[#1ebe5d] shadow-md"
+                className="h-auto min-h-12 w-full sm:w-auto whitespace-normal py-3 px-6 text-center text-base font-semibold bg-[#25D366] text-white hover:bg-[#1ebe5d] shadow-md"
               >
                 <a href={whatsappUrl} target="_blank" rel="noopener noreferrer">
-                  <MessageCircle className="mr-2 h-4 w-4" />
+                  <MessageCircle className="mr-2 h-4 w-4 shrink-0" />
                   {t("Chat on WhatsApp")}
                 </a>
-              </Button>
-              <Button asChild variant="outline" size="lg" className="h-12 px-6 text-base">
-                <a href="#how-it-works">{t("See how it works")}</a>
               </Button>
             </div>
 
             {/* Trust Badges */}
-            <div className="mt-8 flex flex-wrap justify-center items-center gap-y-2 gap-x-6 text-xs text-muted-foreground">
+            <div className="mt-8 flex flex-wrap justify-center items-center gap-y-2.5 gap-x-6 text-xs text-muted-foreground">
               <span className="flex items-center gap-1.5">
-                <CheckCircle2 className="h-4 w-4 text-primary" />
-                {t("Safe & Locked Aadhaar Storage")}
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-primary" />
+                <span>{t("Safe & Locked Aadhaar Storage")}</span>
               </span>
               <span className="flex items-center gap-1.5">
-                <CheckCircle2 className="h-4 w-4 text-primary" />
-                {t("Instant WhatsApp & Printed Receipts")}
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-primary" />
+                <span>{t("Calendar Attendance View")}</span>
               </span>
               <span className="flex items-center gap-1.5">
-                <CheckCircle2 className="h-4 w-4 text-primary" />
-                {t("5 Ready-to-Download Excel Reports")}
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-primary" />
+                <span>{t("Customized Reports")}</span>
               </span>
             </div>
           </div>
@@ -942,25 +946,25 @@ function Index() {
             <p className="mt-4 text-base sm:text-lg text-primary-foreground/90 max-w-2xl mx-auto">
               {t("Join labour contractors across Kerala and India who use BhaiBiz every day.")}
             </p>
-            <div className="mt-8 flex flex-wrap justify-center gap-4">
+            <div className="mt-8 flex flex-col sm:flex-row flex-wrap justify-center gap-3 sm:gap-4">
               <Button
                 asChild
                 size="lg"
                 variant="secondary"
-                className="h-12 px-8 text-base font-bold shadow-lg"
+                className="h-auto min-h-12 w-full sm:w-auto whitespace-normal py-3 px-6 sm:px-8 text-center text-base font-bold shadow-lg"
               >
                 <Link to="/auth">
                   {t("Start free in 60 seconds")}
-                  <ArrowRight className="ml-2 h-4 w-4" />
+                  <ArrowRight className="ml-2 h-4 w-4 shrink-0" />
                 </Link>
               </Button>
               <Button
                 asChild
                 size="lg"
-                className="h-12 px-8 text-base font-bold bg-[#25D366] text-white hover:bg-[#1ebe5d] shadow-lg"
+                className="h-auto min-h-12 w-full sm:w-auto whitespace-normal py-3 px-6 sm:px-8 text-center text-base font-bold bg-[#25D366] text-white hover:bg-[#1ebe5d] shadow-lg"
               >
                 <a href={whatsappUrl} target="_blank" rel="noopener noreferrer">
-                  <MessageCircle className="mr-2 h-4 w-4" />
+                  <MessageCircle className="mr-2 h-4 w-4 shrink-0" />
                   {t("Chat on WhatsApp")}
                 </a>
               </Button>

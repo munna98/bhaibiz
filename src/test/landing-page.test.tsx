@@ -63,6 +63,10 @@ describe("Landing Page (Index Route)", () => {
     whatsappLinks.forEach((link) => {
       expect(link.getAttribute("href")).toContain("https://wa.me/918086094070");
     });
+
+    expect(screen.queryByRole("link", { name: /See how it works/i })).not.toBeInTheDocument();
+    expect(screen.getByText(/Calendar Attendance View/i)).toBeInTheDocument();
+    expect(screen.getByText(/Customized Reports/i)).toBeInTheDocument();
   });
 
   it("renders the Schema.org JSON-LD graph with WebApplication and FAQPage for AI and search bots", () => {
