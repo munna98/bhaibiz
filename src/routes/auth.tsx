@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Eye, EyeOff } from "lucide-react";
 import { isSuperAdminEmail } from "@/lib/superadmin";
+import { trackPixelEvent } from "@/lib/fb-pixel";
 
 export const Route = createFileRoute("/auth")({
   ssr: false,
@@ -80,6 +81,9 @@ function AuthPage() {
           throw new Error("Invalid username/email or password.");
         }
         throw error;
+      }
+      if (mode === "signup") {
+        trackPixelEvent("CompleteRegistration");
       }
       navigate({ to: resolvePostLoginRoute(emailToUse) });
     } catch (err) {

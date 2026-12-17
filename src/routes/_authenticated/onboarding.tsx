@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { isSuperAdminEmail } from "@/lib/superadmin";
+import { trackPixelEvent } from "@/lib/fb-pixel";
 
 export const Route = createFileRoute("/_authenticated/onboarding")({
   ssr: false,
@@ -59,6 +60,7 @@ function Onboarding() {
       setActiveCompanyId(data as string);
       await supabase.auth.refreshSession().catch(() => null);
       await qc.invalidateQueries({ queryKey: ["my-memberships"] });
+      trackPixelEvent("StartTrial", { content_name: "company_onboarding" });
       toast.success(t("Company created!"));
       navigate({ to: "/app" });
     } catch (err) {
