@@ -189,6 +189,51 @@ function Index() {
   const t = useT();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
+  const comparisonRows = [
+    {
+      feature: t("Marking Attendance"),
+      paper: t("Takes time, hard to read, books tear or get lost"),
+      excel: t("Need a laptop, awkward to use at work sites"),
+      bhaibiz: t("2 taps per worker or mark a whole group on your phone"),
+    },
+    {
+      feature: t("Commission Math"),
+      paper: t("Easy to make mistakes, causes arguments"),
+      excel: t("Formulas break whenever rates change"),
+      bhaibiz: t("Adds up automatically using each worker's active rate"),
+    },
+    {
+      feature: t("Payment Receipts"),
+      paper: t("Handwritten slips get lost easily"),
+      excel: t("Cannot make or send receipts"),
+      bhaibiz: t("Send on WhatsApp or print on a pocket printer"),
+    },
+    {
+      feature: t("Aadhaar Safety"),
+      paper: t("Paper copies can be lost or stolen"),
+      excel: t("Plain files can be copied or leaked"),
+      bhaibiz: t("Locked safely; staff only see the last 4 digits"),
+    },
+    {
+      feature: t("Camp & Rooms"),
+      paper: t("Messy lists written on scrap paper"),
+      excel: t("Separate sheets cause mix-ups and double booking"),
+      bhaibiz: t("See every camp, room, bed count, and supervisor in one place"),
+    },
+    {
+      feature: t("Staff Access"),
+      paper: t("Anyone can erase or change pages"),
+      excel: t("Hard to limit what staff can see or edit on mobile"),
+      bhaibiz: t("Separate roles for Owner, Manager, Operator & Accountant"),
+    },
+    {
+      feature: t("Monthly Accounts"),
+      paper: t("Hours of adding numbers at month end"),
+      excel: t("Takes time to build sheets and fix formulas"),
+      bhaibiz: t("5 ready-made Excel and print reports in one tap"),
+    },
+  ];
+
   return (
     <div className="min-h-screen bg-background text-foreground selection:bg-primary/15 selection:text-primary">
       {/* Schema.org Structured Data for Search Engines & AI Crawlers */}
@@ -687,7 +732,48 @@ function Index() {
               </p>
             </div>
 
-            <div className="mt-12 overflow-x-auto rounded-2xl border border-border bg-card shadow-xs">
+            {/* Mobile Comparison Cards */}
+            <div className="mt-10 space-y-4 md:hidden">
+              {comparisonRows.map((row) => (
+                <div
+                  key={row.feature}
+                  className="rounded-2xl border border-border bg-card p-4 shadow-xs"
+                >
+                  <h3 className="text-base font-bold text-foreground">
+                    {row.feature}
+                  </h3>
+                  <div className="mt-3 space-y-2.5 text-sm">
+                    <div className="rounded-xl bg-primary/10 p-3">
+                      <p className="text-xs font-bold uppercase tracking-wider text-primary">
+                        BhaiBiz
+                      </p>
+                      <p className="mt-1 flex items-start gap-2 font-semibold text-primary">
+                        <Check className="mt-0.5 h-4 w-4 shrink-0" />
+                        <span>{row.bhaibiz}</span>
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-muted/40 p-3">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                        {t("Paper Notebooks")}
+                      </p>
+                      <p className="mt-1 flex items-start gap-2 text-muted-foreground">
+                        <X className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
+                        <span>{row.paper}</span>
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-muted/40 p-3">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                        {t("Excel Spreadsheets")}
+                      </p>
+                      <p className="mt-1 text-muted-foreground">{row.excel}</p>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop Comparison Table */}
+            <div className="mt-12 hidden overflow-x-auto rounded-2xl border border-border bg-card shadow-xs md:block">
               <table className="w-full text-left text-sm">
                 <thead>
                   <tr className="border-b border-border bg-muted/50 text-xs font-semibold text-muted-foreground">
@@ -698,97 +784,23 @@ function Index() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/60">
-                  <tr>
-                    <td className="p-4 sm:p-5 font-medium text-foreground">{t("Marking Attendance")}</td>
-                    <td className="p-4 sm:p-5 text-muted-foreground flex items-center gap-1.5">
-                      <X className="h-4 w-4 text-destructive shrink-0" />
-                      {t("Takes time, hard to read, books tear or get lost")}
-                    </td>
-                    <td className="p-4 sm:p-5 text-muted-foreground">
-                      {t("Need a laptop, awkward to use at work sites")}
-                    </td>
-                    <td className="p-4 sm:p-5 bg-primary/5 font-semibold text-primary">
-                      {t("2 taps per worker or mark a whole group on your phone")}
-                    </td>
-                  </tr>
-                  <tr>
-                    <td className="p-4 sm:p-5 font-medium text-foreground">{t("Commission Math")}</td>
-                    <td className="p-4 sm:p-5 text-muted-foreground flex items-center gap-1.5">
-                      <X className="h-4 w-4 text-destructive shrink-0" />
-                      {t("Easy to make mistakes, causes arguments")}
-                    </td>
-                    <td className="p-4 sm:p-5 text-muted-foreground">
-                      {t("Formulas break whenever rates change")}
-                    </td>
-                    <td className="p-4 sm:p-5 bg-primary/5 font-semibold text-primary">
-                      {t("Adds up automatically using each worker's active rate")}
-                    </td>
-                  </tr>
-                  <tr>
-                    <td className="p-4 sm:p-5 font-medium text-foreground">{t("Payment Receipts")}</td>
-                    <td className="p-4 sm:p-5 text-muted-foreground flex items-center gap-1.5">
-                      <X className="h-4 w-4 text-destructive shrink-0" />
-                      {t("Handwritten slips get lost easily")}
-                    </td>
-                    <td className="p-4 sm:p-5 text-muted-foreground">
-                      {t("Cannot make or send receipts")}
-                    </td>
-                    <td className="p-4 sm:p-5 bg-primary/5 font-semibold text-primary">
-                      {t("Send on WhatsApp or print on a pocket printer")}
-                    </td>
-                  </tr>
-                  <tr>
-                    <td className="p-4 sm:p-5 font-medium text-foreground">{t("Aadhaar Safety")}</td>
-                    <td className="p-4 sm:p-5 text-muted-foreground flex items-center gap-1.5">
-                      <X className="h-4 w-4 text-destructive shrink-0" />
-                      {t("Paper copies can be lost or stolen")}
-                    </td>
-                    <td className="p-4 sm:p-5 text-muted-foreground">
-                      {t("Plain files can be copied or leaked")}
-                    </td>
-                    <td className="p-4 sm:p-5 bg-primary/5 font-semibold text-primary">
-                      {t("Locked safely; staff only see the last 4 digits")}
-                    </td>
-                  </tr>
-                  <tr>
-                    <td className="p-4 sm:p-5 font-medium text-foreground">{t("Camp & Rooms")}</td>
-                    <td className="p-4 sm:p-5 text-muted-foreground flex items-center gap-1.5">
-                      <X className="h-4 w-4 text-destructive shrink-0" />
-                      {t("Messy lists written on scrap paper")}
-                    </td>
-                    <td className="p-4 sm:p-5 text-muted-foreground">
-                      {t("Separate sheets cause mix-ups and double booking")}
-                    </td>
-                    <td className="p-4 sm:p-5 bg-primary/5 font-semibold text-primary">
-                      {t("See every camp, room, bed count, and supervisor in one place")}
-                    </td>
-                  </tr>
-                  <tr>
-                    <td className="p-4 sm:p-5 font-medium text-foreground">{t("Staff Access")}</td>
-                    <td className="p-4 sm:p-5 text-muted-foreground flex items-center gap-1.5">
-                      <X className="h-4 w-4 text-destructive shrink-0" />
-                      {t("Anyone can erase or change pages")}
-                    </td>
-                    <td className="p-4 sm:p-5 text-muted-foreground">
-                      {t("Hard to limit what staff can see or edit on mobile")}
-                    </td>
-                    <td className="p-4 sm:p-5 bg-primary/5 font-semibold text-primary">
-                      {t("Separate roles for Owner, Manager, Operator & Accountant")}
-                    </td>
-                  </tr>
-                  <tr>
-                    <td className="p-4 sm:p-5 font-medium text-foreground">{t("Monthly Accounts")}</td>
-                    <td className="p-4 sm:p-5 text-muted-foreground flex items-center gap-1.5">
-                      <X className="h-4 w-4 text-destructive shrink-0" />
-                      {t("Hours of adding numbers at month end")}
-                    </td>
-                    <td className="p-4 sm:p-5 text-muted-foreground">
-                      {t("Takes time to build sheets and fix formulas")}
-                    </td>
-                    <td className="p-4 sm:p-5 bg-primary/5 font-semibold text-primary">
-                      {t("5 ready-made Excel and print reports in one tap")}
-                    </td>
-                  </tr>
+                  {comparisonRows.map((row) => (
+                    <tr key={row.feature}>
+                      <td className="p-4 sm:p-5 font-medium text-foreground">{row.feature}</td>
+                      <td className="p-4 sm:p-5 text-muted-foreground">
+                        <div className="flex items-start gap-1.5">
+                          <X className="mt-0.5 h-4 w-4 text-destructive shrink-0" />
+                          <span>{row.paper}</span>
+                        </div>
+                      </td>
+                      <td className="p-4 sm:p-5 text-muted-foreground">
+                        {row.excel}
+                      </td>
+                      <td className="p-4 sm:p-5 bg-primary/5 font-semibold text-primary">
+                        {row.bhaibiz}
+                      </td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>
