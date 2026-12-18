@@ -1592,7 +1592,10 @@ function ReportContent() {
                     return text.includes(q) ? 1 : 0;
                   }}
                 >
-                  <CommandInput placeholder={t("Search worker...")} />
+                  <CommandInput
+                    placeholder={t("Search worker...")}
+                    clearLabel={t("Clear search")}
+                  />
                   <CommandList>
                     <CommandEmpty>{t("No worker found.")}</CommandEmpty>
                     <CommandGroup>

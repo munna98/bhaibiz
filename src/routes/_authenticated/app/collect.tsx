@@ -2,7 +2,7 @@ import { useT } from "@/lib/i18n";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Home, Search, Wallet } from "lucide-react";
+import { ArrowLeft, Home, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { myMembershipsQuery, myProfileQuery, pickActive } from "@/lib/company";
@@ -27,7 +27,7 @@ import { DaySelectionCards } from "@/components/money/DaySelectionCards";
 import { useDaySelection } from "@/components/money/useDaySelection";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
+import { SearchInput } from "@/components/ui/search-input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -327,16 +327,13 @@ function CollectPage() {
       </div>
 
       <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            placeholder={t("Search name, ID or mobile")}
-            aria-label={t("Search name, ID or mobile")}
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            className="pl-9"
-          />
-        </div>
+        <SearchInput
+          placeholder={t("Search name, ID or mobile")}
+          aria-label={t("Search name, ID or mobile")}
+          value={q}
+          onValueChange={setQ}
+          clearLabel={t("Clear search")}
+        />
         {availableAccommodations.length > 0 && (
           <div className="hidden sm:block sm:w-52">
             <Select value={accFilter} onValueChange={handleAccFilterChange}>

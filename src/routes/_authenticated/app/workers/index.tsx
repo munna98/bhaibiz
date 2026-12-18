@@ -2,7 +2,7 @@ import { useT } from "@/lib/i18n";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { Building2, Phone, Plus, Search, ZoomIn } from "lucide-react";
+import { Building2, Phone, Plus, ZoomIn } from "lucide-react";
 import { myMembershipsQuery, pickActive } from "@/lib/company";
 import {
   agreementsQuery, canManageWorkers, formatINR, photosQuery, rateOn, todayISO, workersQuery,
@@ -12,7 +12,7 @@ import { useActiveMembership } from "../../app";
 import { StatusBadge, WorkerAvatar } from "@/components/workers/WorkerFields";
 import { WorkerPhotoDialog } from "@/components/workers/WorkerPhotoDialog";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { SearchInput } from "@/components/ui/search-input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 
@@ -121,10 +121,13 @@ function WorkersPage() {
       </div>
 
       <div className="mt-4 flex flex-col gap-2.5 sm:mt-5 sm:flex-row sm:items-center sm:gap-3">
-        <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input className="h-10 pl-9 text-sm" placeholder={t("Search name, ID, mobile or Aadhaar last 4")} value={q} onChange={(e) => setQ(e.target.value)} />
-        </div>
+        <SearchInput
+          className="h-10 text-sm"
+          placeholder={t("Search name, ID, mobile or Aadhaar last 4")}
+          value={q}
+          onValueChange={setQ}
+          clearLabel={t("Clear search")}
+        />
         {accommodations.length > 0 && (
           <div className="hidden sm:block sm:w-52">
             <Select value={accFilter} onValueChange={setAccFilter}>

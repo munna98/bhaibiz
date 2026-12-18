@@ -12,7 +12,6 @@ import {
   IndianRupee,
   LayoutGrid,
   LayoutList,
-  Search,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -46,7 +45,7 @@ import { TileActionDialog } from "@/components/attendance/TileActionDialog";
 import { WorkerAvatar } from "@/components/workers/WorkerFields";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
+import { SearchInput } from "@/components/ui/search-input";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
@@ -733,15 +732,12 @@ function AttendancePage() {
       )}
 
       <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            placeholder={t("Search name, ID or mobile")}
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            className="pl-9"
-          />
-        </div>
+        <SearchInput
+          placeholder={t("Search name, ID or mobile")}
+          value={q}
+          onValueChange={setQ}
+          clearLabel={t("Clear search")}
+        />
         {availableAccommodations && availableAccommodations.length > 0 && (
           <div className="hidden sm:block w-52">
             <Select value={accFilter} onValueChange={handleAccFilterChange}>

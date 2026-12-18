@@ -170,7 +170,7 @@ function SuperAdminImpersonationShell() {
         </Button>
       </div>
       {/* Render the full app shell with the impersonated company */}
-      <div className="flex flex-1 md:flex">
+      <div className="flex flex-1 lg:flex">
         <ShellContent
           active={membership}
           all={[membership]}
@@ -197,7 +197,7 @@ function TenantAppShell() {
   }
 
   return (
-    <div className="min-h-screen bg-background md:flex">
+    <div className="min-h-screen bg-background lg:flex">
       <ShellContent active={active} all={all} onSignOut={signOut} />
     </div>
   );
@@ -291,7 +291,7 @@ export function ShellContent({
 
   return (
     <ActiveMembershipContext.Provider value={{ active, all }}>
-      <aside className="app-navigation hidden w-60 shrink-0 flex-col bg-sidebar p-4 text-sidebar-foreground md:sticky md:top-0 md:flex md:h-screen md:overflow-y-auto">
+      <aside className="app-navigation hidden w-60 shrink-0 flex-col bg-sidebar p-4 text-sidebar-foreground lg:sticky lg:top-0 lg:flex lg:h-screen lg:overflow-y-auto">
         <div className="shrink-0">
           <div className="text-xl font-bold text-sidebar-primary font-[family-name:var(--font-display)]">
             BhaiBiz
@@ -397,7 +397,7 @@ export function ShellContent({
         </Button>
       </aside>
 
-      <header className="app-navigation flex items-center justify-between bg-sidebar px-4 py-3 text-sidebar-foreground md:hidden">
+      <header className="app-navigation flex items-center justify-between bg-sidebar px-4 py-3 text-sidebar-foreground lg:hidden">
         <div className="min-w-0 flex-1 pr-3">
           <div className="font-bold text-sidebar-primary">BhaiBiz</div>
           {companyPicker}
@@ -435,12 +435,12 @@ export function ShellContent({
             companyName={active.company_name || active.company.name}
           />
         )}
-        <main className="min-w-0 flex-1 px-4 pb-24 pt-5 md:px-8 md:pb-8 print:p-0">
+        <main className="min-w-0 flex-1 px-4 pb-24 pt-5 md:px-8 lg:pb-8 print:p-0">
           <Outlet key={active.company_id} />
         </main>
       </div>
 
-      <nav className="app-navigation fixed inset-x-0 bottom-0 z-40 flex border-t bg-card md:hidden">
+      <nav className="app-navigation fixed inset-x-0 bottom-0 z-40 flex border-t bg-card lg:hidden">
         {mobileNav
           .filter((n) => n.show)
           .map((n) => (
