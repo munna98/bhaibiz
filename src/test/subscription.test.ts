@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { getSubscriptionStatus } from "@/lib/subscription";
+import { getSubscriptionStatus, isTrialPlanAfter30Days } from "@/lib/subscription";
 
 describe("Subscription Status Calculation", () => {
   const ONE_DAY_MS = 24 * 60 * 60 * 1000;
@@ -108,5 +108,57 @@ describe("Subscription Status Calculation", () => {
     expect(status.showOwnerBanner).toBe(true);
     expect(status.bannerTone).toBe("danger");
     expect(status.message).toContain("expired");
+    expect(status.showTrialSupportDialog).toBe(false);
+  });
+
+  it("does not show trial support dialog during the first 29 days of creation", () => {
+    const day29 = new Date(Date.now() - 29 * ONE_DAY_MS).toISOString();
+    const status = getSubscriptionStatus({ created_at: day29 });
+
+    expect(status.kind).toBe("trial_expired");
+    expect(status.showTrialSupportDialog).toBe(false);
+    expect(isTrialPlanAfter30Days({ created_at: day29 })).toBe(false);
+  });
+
+  it("shows trial support dialog on trial plan 30+ days after creation", () => {
+    const day30 = new Date(Date.now() - 30 * ONE_DAY_MS).toISOString();
+    const status = getSubscriptionStatus({ created_at: day30 });
+
+    expect(status.isPaid).toBe(false);
+    expect(status.showTrialSupportDialog).toBe(true);
+    expect(isTrialPlanAfter30Days({ created_at: day30 })).toBe(true);
+  });
+
+  it("shows trial support dialog even if trial was extended when created 30+ days ago", () => {
+    const day40 = new Date(Date.now() - 40 * ONE_DAY_MS).toISOString();
+    const extendedTrialEnd = new Date(Date.now() + 5 * ONE_DAY_MS).toISOString();
+    const status = getSubscriptionStatus({
+      created_at: day40,
+      trial_ends_at: extendedTrialEnd,
+      subscription_notes: "Trial extended by 14 days",
+    });
+
+    expect(status.kind).toBe("trial_active");
+    expect(status.isPaid).toBe(false);
+    expect(status.showTrialSupportDialog).toBe(true);
+  });
+
+  it("does not show trial support dialog for paid plans even 60+ days after creation", () => {
+    const day60 = new Date(Date.now() - 60 * ONE_DAY_MS).toISOString();
+    const activePaid = getSubscriptionStatus({
+      created_at: day60,
+      subscription_expires_at: new Date(Date.now() + 100 * ONE_DAY_MS).toISOString(),
+    });
+    const expiredPaid = getSubscriptionStatus({
+      created_at: day60,
+      subscription_expires_at: new Date(Date.now() - 5 * ONE_DAY_MS).toISOString(),
+    });
+
+    expect(activePaid.showTrialSupportDialog).toBe(false);
+    expect(expiredPaid.showTrialSupportDialog).toBe(false);
+  });
+
+  it("does not show trial support dialog when created_at is missing", () => {
+    expect(isTrialPlanAfter30Days({})).toBe(false);
   });
 });

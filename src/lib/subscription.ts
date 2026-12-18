@@ -16,9 +16,30 @@ export interface SubscriptionStatus {
   message: string | null;
   showOwnerBanner: boolean;
   bannerTone: "warning" | "danger" | "none";
+  showTrialSupportDialog: boolean;
 }
 
 export const SUPPORT_PHONE = "8086094070";
+export const TRIAL_SUPPORT_DIALOG_AFTER_DAYS = 30;
+export const TRIAL_SUPPORT_DIALOG_INTERVAL_MS = 60_000;
+
+/**
+ * Returns true if the company is still on a trial plan (no paid subscription)
+ * and at least 30 calendar days have passed since its creation date.
+ */
+export function isTrialPlanAfter30Days(
+  company: {
+    created_at?: string | null;
+    subscription_expires_at?: string | null;
+  },
+  now: number = Date.now()
+): boolean {
+  if (company.subscription_expires_at) return false;
+  if (!company.created_at) return false;
+  const createdMs = new Date(company.created_at).getTime();
+  if (Number.isNaN(createdMs)) return false;
+  return getCalendarDaysRemaining(now, createdMs) >= TRIAL_SUPPORT_DIALOG_AFTER_DAYS;
+}
 
 export const SUPPORT_WHATSAPP_LINK = (companyName?: string) => {
   const text = companyName
@@ -117,6 +138,7 @@ export function getSubscriptionStatus(company: {
         message: "Your annual subscription has expired. Please contact support to renew your plan.",
         showOwnerBanner: true,
         bannerTone: "danger",
+        showTrialSupportDialog: false,
       };
     }
 
@@ -134,6 +156,7 @@ export function getSubscriptionStatus(company: {
             : `Your annual subscription will expire in ${daysRemaining} days. Contact support to renew your plan.`,
         showOwnerBanner: true,
         bannerTone: "warning",
+        showTrialSupportDialog: false,
       };
     }
 
@@ -147,11 +170,13 @@ export function getSubscriptionStatus(company: {
       message: null,
       showOwnerBanner: false,
       bannerTone: "none",
+      showTrialSupportDialog: false,
     };
   }
 
   // Case 2: Free 14-Day Trial
   const daysTrialRemaining = getCalendarDaysRemaining(trialEndsMs, now);
+  const showTrialSupportDialog = isTrialPlanAfter30Days(company, now);
 
   if (daysTrialRemaining <= 0) {
     return {
@@ -164,6 +189,7 @@ export function getSubscriptionStatus(company: {
       message: "Your 14-day free trial has expired. Please contact support to activate your annual plan.",
       showOwnerBanner: true,
       bannerTone: "danger",
+      showTrialSupportDialog,
     };
   }
 
@@ -179,6 +205,7 @@ export function getSubscriptionStatus(company: {
       message: "Your 14-day free trial will expire tomorrow! Contact support to activate your annual plan.",
       showOwnerBanner: true,
       bannerTone: "warning",
+      showTrialSupportDialog,
     };
   }
 
@@ -193,6 +220,7 @@ export function getSubscriptionStatus(company: {
     message: null,
     showOwnerBanner: false,
     bannerTone: "none",
+    showTrialSupportDialog,
   };
 }
 

@@ -55,6 +55,7 @@ import { REPORT_CONFIG_ITEMS, type ReportKind } from "@/lib/report-data";
 import { getImpersonatedCompany } from "@/lib/superadmin.functions";
 import { isSuperAdminEmail } from "@/lib/superadmin";
 import { SubscriptionBanner } from "@/components/SubscriptionBanner";
+import { TrialSupportDialog } from "@/components/TrialSupportDialog";
 import { getSubscriptionStatus } from "@/lib/subscription";
 
 export const Route = createFileRoute("/_authenticated/app")({
@@ -170,7 +171,12 @@ function SuperAdminImpersonationShell() {
       </div>
       {/* Render the full app shell with the impersonated company */}
       <div className="flex flex-1 md:flex">
-        <ShellContent active={membership} all={[membership]} onSignOut={exitImpersonation} />
+        <ShellContent
+          active={membership}
+          all={[membership]}
+          onSignOut={exitImpersonation}
+          isImpersonating
+        />
       </div>
     </div>
   );
@@ -200,14 +206,16 @@ function TenantAppShell() {
 // ---------------------------------------------------------------------------
 // ShellContent — shared sidebar / header / nav, accepts membership as props
 // ---------------------------------------------------------------------------
-function ShellContent({
+export function ShellContent({
   active,
   all,
   onSignOut,
+  isImpersonating = false,
 }: {
   active: MyMembership;
   all: MyMembership[];
   onSignOut: () => void;
+  isImpersonating?: boolean;
 }) {
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -417,6 +425,13 @@ function ShellContent({
         {active.role === "owner" && (
           <SubscriptionBanner
             status={subStatus}
+            companyName={active.company_name || active.company.name}
+          />
+        )}
+        {!isImpersonating && (
+          <TrialSupportDialog
+            status={subStatus}
+            companyId={active.company_id}
             companyName={active.company_name || active.company.name}
           />
         )}

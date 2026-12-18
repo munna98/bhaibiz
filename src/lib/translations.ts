@@ -385,6 +385,10 @@ export const ml: Record<string, string> = {
   "Made for labour contractors in Kerala & across India.":"കേരളത്തിലും ഇന്ത്യയിലുമുള്ള ലേബർ കോൺട്രാക്ടർമാർക്കായി നിർമ്മിച്ചത്.",
   "Chat on WhatsApp":"വാട്ട്‌സ്ആപ്പിൽ സംസാരിക്കുക",
   "WhatsApp Support":"വാട്ട്‌സ്ആപ്പ് സഹായം",
+  "Contact support":"സപ്പോർട്ടുമായി ബന്ധപ്പെടുക",
+  "Your trial plan has exceeded 30 days since creation. Please contact BhaiBiz support to activate your subscription.":"നിങ്ങളുടെ ട്രയൽ പ്ലാൻ തുടങ്ങി 30 ദിവസത്തിൽ കൂടുതലായി. സബ്സ്ക്രിപ്ഷൻ ആക്ടിവേറ്റ് ചെയ്യാൻ BhaiBiz സപ്പോർട്ടുമായി ബന്ധപ്പെടുക.",
+  "Call":"വിളിക്കുക",
+  "Close":"അടയ്ക്കുക",
   "Calendar Attendance View":"കലണ്ടർ ഹാജർ വ്യൂ",
   "Customized Reports":"ഇഷ്ടാനുസൃത റിപ്പോർട്ടുകൾ",
 };
