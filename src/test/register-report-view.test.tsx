@@ -189,6 +189,10 @@ describe("RegisterReportView component", () => {
     fireEvent.click(zoomOutBtn);
     expect(resetZoomBtn).toHaveTextContent("50%");
     expect(table.style.zoom).toBe("0.5");
+
+    fireEvent.click(zoomOutBtn);
+    expect(resetZoomBtn).toHaveTextContent("25%");
+    expect(table.style.zoom).toBe("0.25");
     expect(zoomOutBtn).toBeDisabled();
 
     fireEvent.click(resetZoomBtn);

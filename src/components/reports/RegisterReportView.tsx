@@ -27,7 +27,7 @@ import {
   ZoomOut,
 } from "lucide-react";
 
-const ZOOM_STEPS = [0.5, 0.75, 1] as const;
+const ZOOM_STEPS = [0.25, 0.5, 0.75, 1] as const;
 const WEEKDAY_HEADERS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
 
 interface RegisterReportViewProps {
