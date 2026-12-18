@@ -21,7 +21,14 @@ import {
   Check,
   Receipt,
   Banknote,
+  LayoutGrid,
+  Table as TableIcon,
+  ZoomIn,
+  ZoomOut,
 } from "lucide-react";
+
+const ZOOM_STEPS = [0.5, 0.75, 1] as const;
+const WEEKDAY_HEADERS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
 
 interface RegisterReportViewProps {
   result: RegisterReportResult;
@@ -35,6 +42,11 @@ export function RegisterReportView({
   onMonthChange,
 }: RegisterReportViewProps) {
   const t = useT();
+
+  const [viewMode, setViewMode] = useState<"cards" | "book">(() =>
+    typeof window !== "undefined" && window.innerWidth < 640 ? "cards" : "book",
+  );
+  const [zoomLevel, setZoomLevel] = useState<number>(1);
 
   const [selectedCell, setSelectedCell] = useState<{
     worker: RegisterWorkerRow["worker"];
@@ -82,6 +94,14 @@ export function RegisterReportView({
     return chunks;
   }, [result.dates]);
 
+  // Leading empty cells for Monday-start calendar grid in Cards view
+  const leadingEmptyDays = useMemo(() => {
+    const firstDate = result.dates[0]?.date;
+    if (!firstDate) return 0;
+    const jsDay = new Date(`${firstDate}T00:00:00Z`).getUTCDay();
+    return (jsDay + 6) % 7;
+  }, [result.dates]);
+
   const tableContainerRef = useRef<HTMLDivElement>(null);
   const workerHeaderRef = useRef<HTMLTableCellElement>(null);
 
@@ -92,40 +112,29 @@ export function RegisterReportView({
     }
   }, [selectedMonth]);
 
-  const scrollToDay = (dayNum: number) => {
+  const scrollToElementById = (elementId: string) => {
     const container = tableContainerRef.current;
+    const targetEl = document.getElementById(elementId);
     if (!container) {
-      const el = document.getElementById(`day-col-${dayNum}`);
-      if (el) {
-        el.scrollIntoView({ behavior: "smooth", inline: "start", block: "nearest" });
+      if (targetEl) {
+        targetEl.scrollIntoView({ behavior: "smooth", inline: "start", block: "nearest" });
       }
       return;
     }
 
-    // Week 1 (Day 1) should align all the way to the start so days 1..N aren't hidden behind sticky ID/Worker columns
-    if (dayNum <= 1) {
-      if (typeof container.scrollTo === "function") {
-        container.scrollTo({ left: 0, behavior: "smooth" });
-      } else {
-        container.scrollLeft = 0;
-      }
-      return;
-    }
-
-    const targetEl = document.getElementById(`day-col-${dayNum}`);
     if (targetEl) {
       const containerRect = container.getBoundingClientRect();
       const targetRect = targetEl.getBoundingClientRect();
 
-      // Width of sticky columns (ID + Worker) so the target day appears right next to Worker column
-      let stickyWidth = 230;
+      // Measure actual sticky columns width so the target column appears right next to Worker column
+      let stickyWidth = 0;
       if (workerHeaderRef.current) {
         const workerRect = workerHeaderRef.current.getBoundingClientRect();
-        stickyWidth = Math.max(stickyWidth, workerRect.right - containerRect.left);
+        stickyWidth = Math.max(0, workerRect.right - containerRect.left);
       }
 
-      const targetContentLeft = targetRect.left - containerRect.left + container.scrollLeft;
-      const targetScrollLeft = Math.max(0, targetContentLeft - stickyWidth);
+      const targetContentLeft = (targetRect.left - containerRect.left) / zoomLevel + container.scrollLeft;
+      const targetScrollLeft = Math.max(0, targetContentLeft - stickyWidth / zoomLevel);
 
       if (typeof container.scrollTo === "function") {
         container.scrollTo({ left: targetScrollLeft, behavior: "smooth" });
@@ -133,6 +142,29 @@ export function RegisterReportView({
         container.scrollLeft = targetScrollLeft;
       }
     }
+  };
+
+  const scrollToDay = (dayNum: number) => {
+    const container = tableContainerRef.current;
+    if (dayNum <= 1 && container) {
+      if (typeof container.scrollTo === "function") {
+        container.scrollTo({ left: 0, behavior: "smooth" });
+      } else {
+        container.scrollLeft = 0;
+      }
+      return;
+    }
+    scrollToElementById(`day-col-${dayNum}`);
+  };
+
+  const zoomIndex = ZOOM_STEPS.indexOf(zoomLevel as (typeof ZOOM_STEPS)[number]);
+  const canZoomOut = zoomIndex > 0;
+  const canZoomIn = zoomIndex >= 0 && zoomIndex < ZOOM_STEPS.length - 1;
+  const handleZoomOut = () => {
+    if (canZoomOut) setZoomLevel(ZOOM_STEPS[zoomIndex - 1]!);
+  };
+  const handleZoomIn = () => {
+    if (canZoomIn) setZoomLevel(ZOOM_STEPS[zoomIndex + 1]!);
   };
 
   return (
@@ -174,6 +206,71 @@ export function RegisterReportView({
 
           <span className="hidden text-sm font-semibold sm:inline ml-1">{monthFormatted}</span>
         </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {viewMode === "book" && (
+            <div className="flex items-center rounded-md border bg-muted/50 p-0.5">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7"
+                disabled={!canZoomOut}
+                title={t("Zoom out")}
+                aria-label={t("Zoom out")}
+                onClick={handleZoomOut}
+              >
+                <ZoomOut className="h-3.5 w-3.5" />
+              </Button>
+              <button
+                type="button"
+                title={t("Reset zoom")}
+                aria-label={t("Reset zoom")}
+                onClick={() => setZoomLevel(1)}
+                className="px-1.5 text-[11px] font-semibold tabular-nums text-foreground/80 hover:text-foreground"
+              >
+                {Math.round(zoomLevel * 100)}%
+              </button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7"
+                disabled={!canZoomIn}
+                title={t("Zoom in")}
+                aria-label={t("Zoom in")}
+                onClick={handleZoomIn}
+              >
+                <ZoomIn className="h-3.5 w-3.5" />
+              </Button>
+            </div>
+          )}
+
+          <div className="flex items-center gap-1 rounded-md border bg-muted/50 p-0.5">
+            <Button
+              type="button"
+              size="sm"
+              variant={viewMode === "cards" ? "default" : "ghost"}
+              className="h-7 px-2 text-xs gap-1"
+              aria-pressed={viewMode === "cards"}
+              onClick={() => setViewMode("cards")}
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+              <span>{t("Cards")}</span>
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={viewMode === "book" ? "default" : "ghost"}
+              className="h-7 px-2 text-xs gap-1"
+              aria-pressed={viewMode === "book"}
+              onClick={() => setViewMode("book")}
+            >
+              <TableIcon className="h-3.5 w-3.5" />
+              <span>{t("Book")}</span>
+            </Button>
+          </div>
+        </div>
       </div>
 
       {/* Legend Information */}
@@ -203,9 +300,167 @@ export function RegisterReportView({
         </div>
       </div>
 
-      {/* REGISTER BOOK MATRIX (Traditional Muster Roll View) */}
-      <div className="space-y-3">
-          {/* Week jump buttons on small screens */}
+      {viewMode === "cards" ? (
+        /* MOBILE-FRIENDLY WORKER CALENDAR CARDS VIEW */
+        <div className="space-y-3">
+          {/* Monthly Totals Summary Card */}
+          <div className="grid grid-cols-2 gap-2 rounded-lg border bg-card p-3 shadow-2xs sm:grid-cols-5">
+            <div className="rounded-md bg-muted/40 px-2.5 py-1.5">
+              <div className="text-[10px] font-medium uppercase text-muted-foreground">{t("P (X)")}</div>
+              <div className="text-sm font-bold text-emerald-700 dark:text-emerald-400">
+                {result.totalPresentShifts}
+              </div>
+            </div>
+            <div className="rounded-md bg-muted/40 px-2.5 py-1.5">
+              <div className="text-[10px] font-medium uppercase text-muted-foreground">{t("A")}</div>
+              <div className="text-sm font-bold text-rose-600 dark:text-rose-400">
+                {result.totalAbsentShifts}
+              </div>
+            </div>
+            <div className="rounded-md bg-muted/40 px-2.5 py-1.5">
+              <div className="text-[10px] font-medium uppercase text-muted-foreground">{t("Earned (₹)")}</div>
+              <div className="text-sm font-bold text-foreground">
+                {formatINR(result.totalEarnedPaise)}
+              </div>
+            </div>
+            <div className="rounded-md bg-muted/40 px-2.5 py-1.5">
+              <div className="text-[10px] font-medium uppercase text-muted-foreground">{t("Cash (₹)")}</div>
+              <div className="text-sm font-bold text-emerald-700 dark:text-emerald-400">
+                {formatINR(result.totalCashCollectedPaise)}
+              </div>
+            </div>
+            <div className="col-span-2 rounded-md bg-muted/40 px-2.5 py-1.5 sm:col-span-1">
+              <div className="text-[10px] font-medium uppercase text-muted-foreground">{t("Net Due (₹)")}</div>
+              <div className="text-sm font-bold text-primary">
+                {formatINR(result.totalEarnedPaise - result.totalCashCollectedPaise)}
+              </div>
+            </div>
+          </div>
+
+          {result.workers.map((w) => (
+            <div key={w.worker.id} className="rounded-lg border bg-card p-3 shadow-2xs space-y-2.5">
+              {/* Worker Header + Totals */}
+              <div className="flex items-start justify-between gap-2 border-b pb-2">
+                <div className="min-w-0">
+                  <Link
+                    to="/app/workers/$workerId"
+                    params={{ workerId: w.worker.id }}
+                    className="font-semibold text-sm text-primary hover:underline truncate block"
+                  >
+                    {w.worker.full_name}
+                  </Link>
+                  <span className="font-mono text-[11px] text-muted-foreground">
+                    {w.worker.worker_code}
+                  </span>
+                </div>
+                <div className="text-right shrink-0">
+                  <div className="text-[10px] text-muted-foreground uppercase">{t("Net Due (₹)")}</div>
+                  <div className="text-sm font-bold text-foreground">{formatINR(w.netDuePaise)}</div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-4 gap-1.5 text-center text-[11px]">
+                <div className="rounded bg-emerald-500/10 px-1.5 py-1">
+                  <span className="text-muted-foreground block text-[10px]">{t("P (X)")}</span>
+                  <span className="font-bold text-emerald-700 dark:text-emerald-400">{w.totalPresentDays}</span>
+                </div>
+                <div className="rounded bg-rose-500/10 px-1.5 py-1">
+                  <span className="text-muted-foreground block text-[10px]">{t("A")}</span>
+                  <span className="font-bold text-rose-600 dark:text-rose-400">{w.totalAbsentDays}</span>
+                </div>
+                <div className="rounded bg-muted/50 px-1.5 py-1">
+                  <span className="text-muted-foreground block text-[10px]">{t("Earned")}</span>
+                  <span className="font-semibold text-foreground">{formatINR(w.totalEarnedPaise)}</span>
+                </div>
+                <div className="rounded bg-muted/50 px-1.5 py-1">
+                  <span className="text-muted-foreground block text-[10px]">{t("Cash")}</span>
+                  <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                    {w.totalCashCollectedPaise > 0 ? formatINR(w.totalCashCollectedPaise) : "—"}
+                  </span>
+                </div>
+              </div>
+
+              {/* 7-Column Monthly Calendar Grid */}
+              <div className="grid grid-cols-7 gap-1 text-center">
+                {WEEKDAY_HEADERS.map((wd) => (
+                  <div
+                    key={wd}
+                    className={cn(
+                      "py-0.5 text-[10px] font-semibold text-muted-foreground",
+                      wd === "Sun" && "text-indigo-600 dark:text-indigo-400",
+                    )}
+                  >
+                    {t(wd)}
+                  </div>
+                ))}
+
+                {Array.from({ length: leadingEmptyDays }).map((_, idx) => (
+                  <div key={`empty-${idx}`} className="h-11 rounded bg-muted/15" aria-hidden="true" />
+                ))}
+
+                {w.days.map((day) => {
+                  const isWorked = day.status === "worked";
+                  const isNotWorked = day.status === "not_worked";
+                  const hasCash = day.cashCollectedPaise > 0;
+
+                  return (
+                    <button
+                      key={day.date}
+                      type="button"
+                      aria-label={`${w.worker.full_name}, ${formatDate(day.date)}: ${isWorked ? t("Present (X)") : isNotWorked ? t("Absent (A)") : t("No entry")}`}
+                      onClick={() => setSelectedCell({ worker: w.worker, day })}
+                      className={cn(
+                        "relative flex h-11 flex-col items-center justify-between rounded border p-1 text-center transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                        isWorked && "border-emerald-500/30 bg-emerald-500/10",
+                        isNotWorked && "border-rose-500/30 bg-rose-500/15",
+                        !isWorked && !isNotWorked && day.isSunday && "bg-indigo-500/[0.06]",
+                      )}
+                    >
+                      <div className="flex w-full items-center justify-between leading-none">
+                        <span
+                          className={cn(
+                            "text-[9px] font-semibold text-muted-foreground",
+                            day.isSunday && "text-indigo-600 dark:text-indigo-400",
+                          )}
+                        >
+                          {day.dayNumber}
+                        </span>
+                        {hasCash && (
+                          <Banknote className="h-2.5 w-2.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                        )}
+                      </div>
+
+                      {isWorked ? (
+                        <div className="flex flex-col items-center leading-tight">
+                          <span className="text-[11px] font-extrabold text-emerald-700 dark:text-emerald-400">
+                            X
+                          </span>
+                          {day.earnedPaise > 0 && (
+                            <span className="text-[8px] font-medium text-foreground/80 truncate max-w-full">
+                              {formatINR(day.earnedPaise)}
+                            </span>
+                          )}
+                        </div>
+                      ) : isNotWorked ? (
+                        <span className="text-[11px] font-extrabold text-rose-600 dark:text-rose-400 leading-none mb-0.5">
+                          A
+                        </span>
+                      ) : (
+                        <span className="text-[10px] font-mono text-muted-foreground/50 leading-none mb-0.5">
+                          —
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        /* REGISTER BOOK MATRIX (Traditional Muster Roll View) */
+        <div className="space-y-3">
+          {/* Week & Totals jump buttons */}
           <div className="report-controls flex items-center gap-1.5 overflow-x-auto pb-1 text-xs">
             <span className="font-medium text-muted-foreground whitespace-nowrap">{t("Jump to week")}:</span>
             {weekChunks.map((w) => (
@@ -220,22 +475,34 @@ export function RegisterReportView({
                 {w.label}
               </Button>
             ))}
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              className="h-7 text-xs px-2 whitespace-nowrap font-semibold"
+              onClick={() => scrollToElementById("register-summary-col")}
+            >
+              {t("Totals")}
+            </Button>
           </div>
 
           <div
             ref={tableContainerRef}
             className="overflow-x-auto rounded-lg border bg-card shadow-xs"
           >
-            <table className="w-full border-collapse text-left text-xs">
+            <table
+              className="w-full border-collapse text-left text-xs"
+              style={zoomLevel !== 1 ? { zoom: zoomLevel } : undefined}
+            >
               <thead className="bg-muted/70 text-muted-foreground sticky top-0 z-10 border-b">
                 <tr>
-                  {/* Sticky Worker Columns */}
-                  <th className="sticky left-0 z-20 bg-muted px-2 py-2 font-bold text-foreground border-r w-[64px] min-w-[64px] sm:w-[80px] sm:min-w-[80px] sm:px-2.5">
+                  {/* Sticky Worker Columns (ID merged into Worker on < sm) */}
+                  <th className="hidden sm:table-cell sticky left-0 z-20 bg-muted px-2.5 py-2 font-bold text-foreground border-r w-[80px] min-w-[80px]">
                     {t("ID")}
                   </th>
                   <th
                     ref={workerHeaderRef}
-                    className="sticky left-[64px] sm:left-[80px] z-20 bg-muted px-2.5 py-2 font-bold text-foreground border-r w-[120px] min-w-[120px] sm:w-[150px] sm:min-w-[150px] sm:px-3 shadow-xs"
+                    className="sticky left-0 sm:left-[80px] z-20 bg-muted px-2 py-2 font-bold text-foreground border-r w-[112px] min-w-[112px] sm:w-[150px] sm:min-w-[150px] sm:px-3 shadow-xs"
                   >
                     {t("Worker")}
                   </th>
@@ -257,7 +524,10 @@ export function RegisterReportView({
                   ))}
 
                   {/* Right Summary Columns */}
-                  <th className="px-2.5 py-2 text-center font-bold text-foreground border-r min-w-[60px] bg-muted/90">
+                  <th
+                    id="register-summary-col"
+                    className="px-2.5 py-2 text-center font-bold text-foreground border-r min-w-[60px] bg-muted/90"
+                  >
                     {t("P (X)")}
                   </th>
                   <th className="px-2.5 py-2 text-center font-bold text-foreground border-r min-w-[60px] bg-muted/90">
@@ -278,21 +548,24 @@ export function RegisterReportView({
               <tbody className="divide-y">
                 {result.workers.map((w) => (
                   <tr key={w.worker.id} className="transition-colors hover:bg-muted/30">
-                    {/* Sticky Worker Code */}
-                    <td className="sticky left-0 z-10 bg-card px-2 py-2 font-mono text-[11px] text-muted-foreground border-r sm:px-2.5">
+                    {/* Sticky Worker Code (desktop) */}
+                    <td className="hidden sm:table-cell sticky left-0 z-10 bg-card px-2.5 py-2 font-mono text-[11px] text-muted-foreground border-r">
                       {w.worker.worker_code}
                     </td>
 
-                    {/* Sticky Worker Name */}
-                    <td className="sticky left-[64px] sm:left-[80px] z-10 bg-card px-2.5 py-2 border-r shadow-xs sm:px-3">
+                    {/* Sticky Worker Name (+ ID on mobile) */}
+                    <td className="sticky left-0 sm:left-[80px] z-10 bg-card px-2 py-2 border-r shadow-xs sm:px-3">
                       <Link
                         to="/app/workers/$workerId"
                         params={{ workerId: w.worker.id }}
-                        className="font-semibold text-primary hover:underline truncate block max-w-[105px] sm:max-w-[135px]"
+                        className="font-semibold text-primary hover:underline truncate block max-w-[98px] sm:max-w-[135px]"
                         title={w.worker.full_name}
                       >
                         {w.worker.full_name}
                       </Link>
+                      <span className="block font-mono text-[10px] text-muted-foreground sm:hidden">
+                        {w.worker.worker_code}
+                      </span>
                     </td>
 
                     {/* Daily Matrix Cells */}
@@ -378,10 +651,10 @@ export function RegisterReportView({
               {/* Table Footer with Column Totals */}
               <tfoot className="border-t-2 bg-muted/70 font-semibold text-foreground">
                 <tr>
-                  <td className="sticky left-0 z-10 bg-muted px-2 py-2 font-bold border-r sm:px-2.5">
+                  <td className="hidden sm:table-cell sticky left-0 z-10 bg-muted px-2.5 py-2 font-bold border-r">
                     {t("Daily Total")}
                   </td>
-                  <td className="sticky left-[64px] sm:left-[80px] z-10 bg-muted px-2.5 py-2 font-bold border-r shadow-xs sm:px-3">
+                  <td className="sticky left-0 sm:left-[80px] z-10 bg-muted px-2 py-2 font-bold border-r shadow-xs sm:px-3">
                     {t("Summary")}
                   </td>
 
@@ -431,6 +704,7 @@ export function RegisterReportView({
             </table>
           </div>
         </div>
+      )}
 
       {/* DETAIL INSPECTION BOTTOM SHEET */}
       <Sheet open={!!selectedCell} onOpenChange={(open) => !open && setSelectedCell(null)}>

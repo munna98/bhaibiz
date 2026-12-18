@@ -75,7 +75,7 @@ describe("RegisterReportView component", () => {
 
     // Worker details
     expect(screen.getByText("Ramesh Kumar")).toBeInTheDocument();
-    expect(screen.getByText("BB-0101")).toBeInTheDocument();
+    expect(screen.getAllByText("BB-0101").length).toBeGreaterThan(0);
 
     // Matrix shows X for Nov 1 and A for Nov 2, plus earned & cash
     expect(screen.getAllByText("X").length).toBeGreaterThan(0);
@@ -135,5 +135,66 @@ describe("RegisterReportView component", () => {
     const prevBtn = screen.getByTitle("Previous month");
     fireEvent.click(prevBtn);
     expect(onMonthChange).toHaveBeenCalledWith("2026-10");
+  });
+
+  it("supports Cards view for mobile with clickable calendar day cells", () => {
+    const registerResult = buildRegisterReport(mockReportData, "2026-11", "all");
+
+    render(
+      <RegisterReportView
+        result={registerResult}
+        selectedMonth="2026-11"
+        onMonthChange={vi.fn()}
+      />,
+    );
+
+    const cardsBtn = screen.getByRole("button", { name: "Cards" });
+    fireEvent.click(cardsBtn);
+
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    expect(screen.getByText("Ramesh Kumar")).toBeInTheDocument();
+    expect(screen.getByText("BB-0101")).toBeInTheDocument();
+
+    const dayButtons = screen.getAllByRole("button", { name: /Ramesh Kumar, .*Present \(X\)/ });
+    expect(dayButtons.length).toBeGreaterThan(0);
+    fireEvent.click(dayButtons[0]!);
+
+    expect(screen.getByText("Daily commission")).toBeInTheDocument();
+    expect(screen.getByText("RCPT-2026-0001")).toBeInTheDocument();
+  });
+
+  it("supports zoom out, zoom in, reset zoom, and Totals jump in Book view", () => {
+    const registerResult = buildRegisterReport(mockReportData, "2026-11", "all");
+
+    render(
+      <RegisterReportView
+        result={registerResult}
+        selectedMonth="2026-11"
+        onMonthChange={vi.fn()}
+      />,
+    );
+
+    const table = screen.getByRole("table");
+    const zoomOutBtn = screen.getByRole("button", { name: "Zoom out" });
+    const zoomInBtn = screen.getByRole("button", { name: "Zoom in" });
+    const resetZoomBtn = screen.getByRole("button", { name: "Reset zoom" });
+
+    expect(resetZoomBtn).toHaveTextContent("100%");
+    expect(zoomInBtn).toBeDisabled();
+
+    fireEvent.click(zoomOutBtn);
+    expect(resetZoomBtn).toHaveTextContent("75%");
+    expect(table.style.zoom).toBe("0.75");
+
+    fireEvent.click(zoomOutBtn);
+    expect(resetZoomBtn).toHaveTextContent("50%");
+    expect(table.style.zoom).toBe("0.5");
+    expect(zoomOutBtn).toBeDisabled();
+
+    fireEvent.click(resetZoomBtn);
+    expect(resetZoomBtn).toHaveTextContent("100%");
+
+    // Totals jump button exists
+    expect(screen.getByRole("button", { name: "Totals" })).toBeInTheDocument();
   });
 });
